@@ -1,0 +1,162 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createServiceRoleClient } from "@/lib/amplify/server";
+import { computePendingReminders } from "@/lib/reminders/scheduler";
+import { sendWebPushNotification } from "@/lib/reminders/webpush";
+import type { ActivityRecord, ChallengeRule } from "@/lib/engine";
+
+/**
+ * Scheduled Reminder Dispatch Endpoint
+ * Triggered by Amazon EventBridge Scheduler -> AWS Lambda worker (or cron).
+ * Requires `Authorization: Bearer <REMINDER_WORKER_SECRET>`.
+ */
+export async function POST(request: NextRequest) {
+  const workerSecret = process.env.REMINDER_WORKER_SECRET;
+  const authHeader = request.headers.get("authorization");
+
+  if (!workerSecret || authHeader !== `Bearer ${workerSecret}`) {
+    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  }
+
+  const now = new Date();
+  const admin = createServiceRoleClient();
+
+  try {
+    const { data: prefs, error: prefsError } = await admin
+      .from("reminder_preferences")
+      .select("*")
+      .eq("enabled", true);
+
+    if (prefsError) {
+      return NextResponse.json({ ok: false, error: prefsError.message }, { status: 500 });
+    }
+
+    let totalSent = 0;
+    let totalSkippedQuiet = 0;
+    let totalExpiredRemoved = 0;
+
+    for (const pref of prefs ?? []) {
+      const userId = pref.user_id as string;
+
+      const [{ data: challenges }, { data: achievements }, { data: records }, { data: logs }, { data: subs }] =
+        await Promise.all([
+          admin.from("user_challenges").select("id, status, start_date, end_date, timezone").eq("user_id", userId).eq("status", "active"),
+          admin.from("achievements").select("*").eq("user_id", userId).eq("status", "active"),
+          admin.from("activity_records").select("*").eq("user_id", userId),
+          admin.from("notification_logs").select("idempotency_key").eq("user_id", userId),
+          admin.from("push_subscriptions").select("id, endpoint, public_key, auth_key").eq("user_id", userId),
+        ]);
+
+      if (!subs || subs.length === 0 || !challenges || challenges.length === 0) {
+        continue;
+      }
+
+      const challengeMap = new Map(challenges.map((c) => [c.id, c]));
+      const rules: ChallengeRule[] = (achievements ?? [])
+        .filter((a) => challengeMap.has(a.challenge_id))
+        .map((a) => {
+          const ch = challengeMap.get(a.challenge_id)!;
+          return {
+            id: a.id,
+            challengeId: a.challenge_id,
+            title: a.title,
+            description: a.description,
+            ruleType: a.rule_type,
+            frequency: a.frequency,
+            requiredActivity: a.required_activity,
+            targetValue: a.target_value,
+            startDate: ch.start_date,
+            endDate: ch.end_date,
+            timezone: ch.timezone || pref.timezone || "UTC",
+            ...(a.rule_configuration || {}),
+          };
+        });
+
+      const mappedRecords: ActivityRecord[] = (records ?? []).map((r) => ({
+        id: r.id,
+        achievementId: r.achievement_id,
+        completedAt: r.completed_at,
+        activityDate: r.activity_date,
+        source: r.source_reference,
+        idempotencyKey: r.idempotency_key,
+      }));
+
+      const sentKeys = new Set((logs ?? []).map((l) => l.idempotency_key as string));
+      const quietHours = (pref.quiet_hours as { enabled: boolean; startHour: number; endHour: number }) ?? {
+        enabled: true,
+        startHour: 22,
+        endHour: 7,
+      };
+      const advanceHours =
+        (pref.advance_reminder_settings as { advanceHours?: number })?.advanceHours ?? 6;
+
+      const { candidates, skippedQuietHours } = computePendingReminders(
+        {
+          userId,
+          enabled: Boolean(pref.enabled),
+          timezone: pref.timezone || "UTC",
+          quietHours,
+          advanceHours,
+        },
+        rules,
+        mappedRecords,
+        sentKeys,
+        now
+      );
+
+      if (skippedQuietHours) {
+        totalSkippedQuiet += 1;
+        continue;
+      }
+
+      for (const candidate of candidates) {
+        let delivered = false;
+        let lastError: string | undefined;
+
+        for (const sub of subs) {
+          const res = await sendWebPushNotification(sub, {
+            title: candidate.title,
+            body: candidate.body,
+            url: candidate.url,
+            tag: candidate.idempotencyKey,
+          });
+
+          if (res.success) {
+            delivered = true;
+            totalSent += 1;
+            await admin
+              .from("push_subscriptions")
+              .update({ last_used_at: now.toISOString() })
+              .eq("id", sub.id);
+          } else if (res.expired) {
+            totalExpiredRemoved += 1;
+            await admin.from("push_subscriptions").delete().eq("id", sub.id);
+          } else {
+            lastError = res.error;
+          }
+        }
+
+        await admin.from("notification_logs").insert({
+          user_id: userId,
+          achievement_id: candidate.achievementId,
+          notification_type: candidate.urgency,
+          idempotency_key: candidate.idempotencyKey,
+          scheduled_at: now.toISOString(),
+          delivered_at: delivered ? now.toISOString() : null,
+          delivery_status: delivered ? "sent" : "failed",
+          error_message: delivered ? null : lastError ?? "Delivery failed",
+        });
+      }
+    }
+
+    return NextResponse.json({
+      ok: true,
+      totalSent,
+      totalSkippedQuiet,
+      totalExpiredRemoved,
+      timestamp: now.toISOString(),
+    });
+  } catch (err) {
+    console.error("Reminder dispatch error:", err);
+    return NextResponse.json({ ok: false, error: "Dispatch failed" }, { status: 500 });
+  }
+}
