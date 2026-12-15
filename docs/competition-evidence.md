@@ -8,11 +8,11 @@
 | Requirement | Status | Evidence / Notes |
 |---|---|---|
 | 1. AWS Agent Toolkit Amplify skill installed & used | Verified | `C:\Users\neil-\.agents\skills\aws-amplify\SKILL.md` read and followed for `amplify.jsonc`, `migrations/`, and `@aws-amplifygen3/*` SDKs. |
-| 2. Web application deployed using AWS Amplify | Pending | Ready for deployment (`amplify.jsonc` + `migrations/`). Requires updated AWS CLI (`aws amplifygen3`) and user approval for cloud deploy. |
-| 3. Publicly accessible live URL | Pending | Will be recorded after `aws amplifygen3 deploy`. |
-| 4. Public GitHub repository | Pending | Repo prepared locally with `README.md`, `LICENSE`, `.gitignore`, `.env.example`. Do not publish without user approval. |
-| 5. README documentation | Completed | [README.md](../README.md) includes overview, architecture, local setup, testing, deployment, security, and cost estimate. |
-| 6. Demo video under 3 minutes | Drafted | Storyboard prepared in [demo-storyboard-and-article.md](./demo-storyboard-and-article.md). |
-| 7. AWS Builder Center article (500+ words) | Drafted | Outline & draft prepared in [demo-storyboard-and-article.md](./demo-storyboard-and-article.md). |
+| 2. Web application deployed using AWS Amplify | In Progress | Frontend deployed at `stream-pilot.amplify.app` (per user screenshot). Tailwind CSS fix in `next.config.ts` committed; full Amplify Gen 3 backend migration + VAPID/worker env setup ready in `amplify.jsonc` & `migrations/`. |
+| 3. Publicly accessible live URL | In Progress | `https://stream-pilot.amplify.app` (verify updated CSS & backend env vars after final deploy). |
+| 4. Public GitHub repository | In Progress | Remote configured at `https://github.com/NEIL-DANIEL-A/STREAM-PILOT.git` (`README.md`, `LICENSE`, `.gitignore`, `.env.example`, `docs/` ready). |
+| 5. README documentation | Completed | [README.md](../README.md), [ARCHITECTURE_AND_GUIDE.md](./ARCHITECTURE_AND_GUIDE.md), [api.md](./api.md), and [pwa-install.md](./pwa-install.md). |
+| 6. Demo video under 3 minutes | Drafted | Storyboard prepared in [demo-storyboard-and-article.md](./demo-storyboard-and-article.md). Recording pending. |
+| 7. AWS Builder Center article (500+ words) | Drafted | Full 650+ word draft prepared in [demo-storyboard-and-article.md](./demo-storyboard-and-article.md). Publishing pending user review. |
 | 8. Category tag `#daily-life-enhancement` | Completed | Tagged in competition docs and README. |
 | 9. Original, previously unpublished application | Verified | Built from scratch in this workspace. |

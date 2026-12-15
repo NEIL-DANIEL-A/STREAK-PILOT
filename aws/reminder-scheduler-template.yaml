@@ -1,0 +1,96 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: StreakPilot Scheduled Reminder Worker (EventBridge Scheduler + AWS Lambda)
+
+Parameters:
+  StreakPilotUrl:
+    Type: String
+    Description: Public URL of the deployed StreakPilot Amplify app (e.g. https://main.xxxx.amplifyapp.com)
+  ReminderWorkerSecret:
+    Type: String
+    NoEcho: true
+    Description: Bearer secret matching REMINDER_WORKER_SECRET in the Amplify environment
+  ScheduleExpression:
+    Type: String
+    Default: rate(15 minutes)
+    Description: EventBridge Scheduler cadence (default every 15 minutes; fits AWS Free Tier)
+
+Resources:
+  ReminderWorkerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-reminder-worker
+      RetentionInDays: 14
+
+  ReminderWorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-reminder-worker
+      Runtime: nodejs24.x
+      Handler: index.handler
+      Timeout: 30
+      MemorySize: 128
+      LoggingConfig:
+        LogGroup: !Ref ReminderWorkerLogGroup
+      Environment:
+        Variables:
+          STREAKPILOT_URL: !Ref StreakPilotUrl
+          REMINDER_WORKER_SECRET: !Ref ReminderWorkerSecret
+      InlineCode: |
+        export const handler = async () => {
+          const baseUrl = process.env.STREAKPILOT_URL;
+          const secret = process.env.REMINDER_WORKER_SECRET;
+          if (!baseUrl || !secret) {
+            throw new Error("STREAKPILOT_URL and REMINDER_WORKER_SECRET must be set.");
+          }
+          const res = await fetch(`${baseUrl.replace(/\/$/, "")}/api/reminders/dispatch`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${secret}`,
+              "Content-Type": "application/json",
+            },
+          });
+          const body = await res.json();
+          if (!res.ok) {
+            throw new Error(`Reminder dispatch failed (${res.status}): ${JSON.stringify(body)}`);
+          }
+          console.log("Dispatch summary:", JSON.stringify(body));
+          return body;
+        };
+
+  SchedulerInvokeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: InvokeReminderLambda
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt ReminderWorkerFunction.Arn
+
+  ReminderSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub ${AWS::StackName}-schedule
+      ScheduleExpression: !Ref ScheduleExpression
+      FlexibleTimeWindow:
+        Mode: FLEXIBLE
+        MaximumWindowInMinutes: 5
+      Target:
+        Arn: !GetAtt ReminderWorkerFunction.Arn
+        RoleArn: !GetAtt SchedulerInvokeRole.Arn
+
+Outputs:
+  LambdaFunctionArn:
+    Value: !GetAtt ReminderWorkerFunction.Arn
+  ScheduleName:
+    Value: !Ref ReminderSchedule
