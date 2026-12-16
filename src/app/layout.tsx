@@ -13,6 +13,11 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Amplify serves a prerendered page as plain HTML even when Next asks for its
+// navigation data, and browsers keep that HTML for an hour, past the next
+// release. Rendering on request avoids both.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "StreakPilot — Builder Center badge tracker",
   description:
