@@ -21,7 +21,7 @@ function mapAuthError(code?: string, message?: string): string {
       return "Password must be at least 8 characters long.";
     default:
       if (message?.toLowerCase().includes("failed to fetch")) {
-        return "Cannot reach the Amplify Gen 3 backend server. Ensure `aws amplifygen3 local run` is running or use Demo Mode.";
+        return "Cannot reach the server. Check your connection and try again.";
       }
       return message || "Authentication failed. Please try again.";
   }
@@ -29,7 +29,7 @@ function mapAuthError(code?: string, message?: string): string {
 
 function AuthForm() {
   const router = useRouter();
-  const { enterDemoMode, refreshWorkspace } = useStreakPilot();
+  const { refreshWorkspace } = useStreakPilot();
   const [mode, setMode] = useState<AuthMode>(
     useSearchParams().get("mode") === "signup" ? "signup" : "login"
   );
@@ -127,7 +127,9 @@ function AuthForm() {
             Back to Home
           </Link>
           <div className="flex items-center gap-2 font-semibold">
-            <Zap className="w-5 h-5 text-[var(--accent)]" />
+            <span className="btn-primary grid w-8 h-8 place-items-center rounded-xl">
+              <Zap className="w-4 h-4" />
+            </span>
             StreakPilot
           </div>
         </div>
@@ -156,8 +158,7 @@ function AuthForm() {
               <p>
                 Set <code>AMPLIFY_BACKEND_URL</code> and{" "}
                 <code>AMPLIFY_BACKEND_PUBLISHABLE_KEY</code> (or run{" "}
-                <code>aws amplifygen3 local run</code>), or explore immediately with Demo
-                Mode below.
+                <code>aws amplifygen3 local run</code>).
               </p>
             </div>
           )}
@@ -270,18 +271,6 @@ function AuthForm() {
             )}
           </div>
 
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={() => {
-                enterDemoMode();
-                router.push("/dashboard");
-              }}
-              className="btn-glass w-full py-2.5 rounded-xl text-xs"
-            >
-              Try the demo with sample data
-            </button>
-          </div>
         </div>
       </div>
     </div>

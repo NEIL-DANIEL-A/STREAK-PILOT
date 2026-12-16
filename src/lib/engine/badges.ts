@@ -1,5 +1,6 @@
 import { DateTime } from "luxon";
 import { evaluateRule } from "./evaluator";
+import { getDailyPeriodWindow, getWeeklyPeriodWindow } from "./timezone";
 import type { ActivityRecord, ChallengeRule, Frequency, RuleType } from "./types";
 
 /**
@@ -354,4 +355,57 @@ export function brokenStreaks(
     if (lost > 0) broken.push({ rule, lost });
   }
   return broken;
+}
+
+/**
+ * How to take back a rule's latest check-in: today's or this week's for a streak,
+ * the newest one for a count. Badges with the same activity share check-ins, so
+ * all of them are cleared. `records` are the stored rows, not the expanded ones.
+ */
+export function untickPlan(
+  rules: ChallengeRule[],
+  records: ActivityRecord[],
+  ruleId: string,
+  now: Date = new Date()
+): { recordIds: string[]; rules: ChallengeRule[] } {
+  const rule = rules.find((r) => r.id === ruleId);
+  if (!rule) return { recordIds: [], rules: [] };
+  const group = rules.filter(
+    (r) => r.challengeId === rule.challengeId && r.requiredActivity === rule.requiredActivity
+  );
+  const ids = new Set(group.map((r) => r.id));
+  const own = records.filter((r) => ids.has(r.achievementId));
+
+  if (rule.frequency === "daily" || rule.frequency === "weekly") {
+    const unit = rule.frequency === "daily" ? { days: 1 } : { weeks: 1 };
+    const period =
+      rule.frequency === "daily"
+        ? getDailyPeriodWindow(now, rule.timezone, rule.dailyResetHour)
+        : getWeeklyPeriodWindow(now, rule.timezone, rule.weekStartDay, rule.dailyResetHour);
+    const inPeriod = (at: Date) =>
+      at >= new Date(period.startUtc) && at <= new Date(period.endUtc);
+    return {
+      recordIds: own.filter((r) => inPeriod(new Date(r.completedAt))).map((r) => r.id),
+      // A check-in answer of "includes today" has no row, so shorten it instead.
+      rules: group.flatMap((r) => {
+        if (!r.baseline) return [];
+        const anchor = DateTime.fromISO(r.baseline.asOf, { zone: "utc" }).set({ hour: 12 });
+        if (!inPeriod(anchor.toJSDate())) return [];
+        const count = r.baseline.count - 1;
+        const asOf = anchor.minus(unit).toFormat("yyyy-MM-dd");
+        return [{ ...r, baseline: count > 0 ? { count, asOf } : null }];
+      }),
+    };
+  }
+
+  const newest = [...own].sort((a, b) => b.completedAt.localeCompare(a.completedAt))[0];
+  if (newest) return { recordIds: [newest.id], rules: [] };
+  return {
+    recordIds: [],
+    rules: group.flatMap((r) => {
+      if (!r.baseline) return [];
+      const count = r.baseline.count - 1;
+      return [{ ...r, baseline: count > 0 ? { ...r.baseline, count } : null }];
+    }),
+  };
 }

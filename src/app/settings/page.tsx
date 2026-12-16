@@ -2,23 +2,19 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Moon, Sun, Trash2, User } from "lucide-react";
+import { LogOut, Moon, Settings, Sun, Trash2, User } from "lucide-react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AppShell } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
 
 function SettingsContent() {
   const router = useRouter();
-  const { user, profile, isDemoMode, theme, setTheme, signOut, canInstallPwa, promptPwaInstall } =
+  const { user, profile, theme, setTheme, signOut, canInstallPwa, promptPwaInstall } =
     useStreakPilot();
   const [deleting, setDeleting] = useState(false);
 
   const handleDeleteAccount = async () => {
-    if (isDemoMode) {
-      await signOut();
-      router.push("/");
-      return;
-    }
     if (!window.confirm("Permanently delete your account and all badge history?")) {
       return;
     }
@@ -32,24 +28,20 @@ function SettingsContent() {
   };
 
   return (
-    <div className="space-y-6 max-w-2xl">
-      <div>
-        <h1 className="text-2xl font-bold">Settings</h1>
-      </div>
+    <div className="space-y-4">
+      <PageHeader icon={Settings} title="Settings" note="Your account and how the app looks." />
 
-      <div className="surface-card rounded-2xl p-6 space-y-4">
+      <div className="surface-card rounded-3xl p-5 space-y-4">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-full bg-[var(--accent-soft)] flex items-center justify-center text-[var(--accent)]">
             <User className="w-5 h-5" />
           </div>
           <div>
             <p className="font-semibold">
-              {isDemoMode
-                ? "Alex Rivera (Demo)"
-                : profile?.display_name || user?.name || "StreakPilot User"}
+              {profile?.display_name || user?.name || "StreakPilot User"}
             </p>
             <p className="text-xs text-[var(--text-secondary)]">
-              {isDemoMode ? "demo@streakpilot.local" : user?.email || "Authenticated"}
+              {user?.email}
             </p>
           </div>
         </div>
@@ -58,7 +50,7 @@ function SettingsContent() {
           <p className="text-sm font-medium">Theme</p>
           <button
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold elevated-card"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs btn-glass"
           >
             {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             {theme === "dark" ? "Switch to Light" : "Switch to Dark"}
@@ -72,25 +64,25 @@ function SettingsContent() {
         </button>
       )}
 
-      <div className="surface-card rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="surface-card rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4">
         <button
           onClick={async () => {
             await signOut();
             router.push("/");
           }}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold elevated-card hover:border-[var(--accent)]"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold btn-glass"
         >
           <LogOut className="w-4 h-4" />
-          {isDemoMode ? "Exit Demo Mode" : "Log Out"}
+          Log Out
         </button>
 
         <button
           disabled={deleting}
           onClick={handleDeleteAccount}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-red-500/15 text-red-400 hover:bg-red-500/25"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--danger)] text-[var(--danger)]"
         >
           <Trash2 className="w-4 h-4" />
-          {isDemoMode ? "Reset & Exit" : deleting ? "Deleting..." : "Delete Account"}
+          {deleting ? "Deleting..." : "Delete Account"}
         </button>
       </div>
     </div>

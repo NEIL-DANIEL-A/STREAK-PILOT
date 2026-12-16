@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, ListChecks, Settings, Trophy, Zap } from "lucide-react";
-import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
+import { UndoToast } from "@/components/layout/UndoToast";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Today", icon: ListChecks },
@@ -16,7 +16,6 @@ const NAV_ITEMS = [
 /** Fixed sidebar on desktop, fixed tab bar on phones. Neither ever scrolls. */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { isDemoMode } = useStreakPilot();
 
   const links = (className: string) =>
     NAV_ITEMS.map(({ href, label, icon: Icon }) => (
@@ -57,16 +56,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       <main className="max-w-5xl mx-auto p-4 md:p-8 pb-24 md:pb-8">
-        {isDemoMode && (
-          <p className="mb-4 text-xs text-[var(--warning)]">
-            Demo with sample data.{" "}
-            <Link href="/auth?mode=signup" className="underline">
-              Create your account
-            </Link>
-          </p>
-        )}
         {children}
       </main>
+
+      <UndoToast />
     </div>
   );
 }

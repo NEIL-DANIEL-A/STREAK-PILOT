@@ -13,7 +13,7 @@ flowchart LR
   Dispatch --> Mail["Gmail SMTP email"]
 ```
 
-[`StreakPilotProvider`](../src/components/providers/StreakPilotProvider.tsx) has two modes. Signed in, it reads and writes through the Data API. In demo mode it uses [`demo.ts`](../src/lib/data/demo.ts) and keeps everything in memory.
+[`StreakPilotProvider`](../src/components/providers/StreakPilotProvider.tsx) reads and writes through the Data API.
 
 ## Badge tracking
 
@@ -94,7 +94,7 @@ src/app/            Home, auth, four app pages, API routes
 src/components/     Auth guard, app shell, badge components, provider
 src/lib/engine/     Badge and streak logic (pure TypeScript)
 src/lib/reminders/  Push scheduling, email, delivery
-src/lib/data/       Data API reads and demo data
+src/lib/data/       Data API reads
 migrations/         SQL
 aws/lambda/         Scheduled worker
 e2e/                Playwright tests

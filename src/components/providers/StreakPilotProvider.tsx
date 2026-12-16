@@ -2,14 +2,20 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { getBackendClient, isBackendConfigured } from "@/lib/amplify/client";
-import { createDemoDataset, type DemoDataset } from "@/lib/data/demo";
-import { fetchUserWorkspaceData, type UserProfile } from "@/lib/data/repository";
+import {
+  DEFAULT_REMINDER_PREFS,
+  fetchUserWorkspaceData,
+  type ReminderPrefs,
+  type UserProfile,
+} from "@/lib/data/repository";
 import {
   BADGE_TEMPLATE_ID,
   CHALLENGE_TEMPLATES,
   completionKey,
   expandBadgeRecords,
+  getBadge,
   toRuleConfiguration,
+  untickPlan,
   type ActivityRecord,
   type ChallengeRule,
   type ChallengeWithRules,
@@ -27,24 +33,29 @@ export interface AuthUser {
   name?: string;
 }
 
+/** The last thing the user did, so it can be taken back. */
+interface Change {
+  id: number;
+  label: string;
+  /** Set for a tick; otherwise `previous` holds the rules as they were. */
+  tickedRuleId?: string;
+  previous?: ChallengeRule[];
+}
+
 type RulePatch = Pick<ChallengeRule, "earnedAt" | "baseline" | "setupAt">;
 
 interface StreakPilotContextValue {
   loading: boolean;
   user: AuthUser | null;
   profile: UserProfile | null;
-  isDemoMode: boolean;
   backendReachable: boolean;
   theme: "dark" | "light";
   setTheme: (theme: "dark" | "light") => void;
   challenges: ChallengeWithRules[];
   records: ActivityRecord[];
-  reminderPrefs: DemoDataset["reminderPreferences"];
+  reminderPrefs: ReminderPrefs;
   canInstallPwa: boolean;
   promptPwaInstall: () => Promise<void>;
-  enterDemoMode: () => void;
-  exitDemoMode: () => void;
-  resetDemoData: () => void;
   refreshWorkspace: () => Promise<void>;
   completeActivity: (achievementId: string, notes?: string) => Promise<{ ok: boolean; error?: string }>;
   startTracking: () => Promise<{ ok: boolean; error?: string }>;
@@ -52,7 +63,11 @@ interface StreakPilotContextValue {
     ruleIds: string[],
     patch: RulePatch | ((rule: ChallengeRule) => RulePatch)
   ) => Promise<{ ok: boolean; error?: string }>;
-  updateReminderPrefs: (prefs: Partial<DemoDataset["reminderPreferences"]>) => Promise<void>;
+  updateReminderPrefs: (prefs: Partial<ReminderPrefs>) => Promise<void>;
+  uncompleteActivity: (achievementId: string) => Promise<{ ok: boolean; error?: string }>;
+  lastChange: Change | null;
+  undoLastChange: () => Promise<{ ok: boolean; error?: string }>;
+  dismissChange: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -62,17 +77,15 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [isDemoMode, setIsDemoMode] = useState(false);
   const [backendReachable, setBackendReachable] = useState(true);
   const [theme, setThemeState] = useState<"dark" | "light">("dark");
 
-  const [demoState, setDemoState] = useState<DemoDataset>(() => createDemoDataset());
   const [challenges, setChallenges] = useState<ChallengeWithRules[]>([]);
   const [records, setRecords] = useState<ActivityRecord[]>([]);
-  const [reminderPrefs, setReminderPrefs] = useState<DemoDataset["reminderPreferences"]>(
-    () => createDemoDataset().reminderPreferences
-  );
+  const [reminderPrefs, setReminderPrefs] = useState<ReminderPrefs>(DEFAULT_REMINDER_PREFS);
 
+  const [lastChange, setLastChange] = useState<Change | null>(null);
+  const dismissChange = useCallback(() => setLastChange(null), []);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   const setTheme = useCallback((next: "dark" | "light") => {
@@ -107,14 +120,6 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
   }, [setTheme]);
 
   const refreshWorkspace = useCallback(async () => {
-    if (isDemoMode) {
-      setChallenges(demoState.challenges);
-      setRecords(demoState.records);
-      setReminderPrefs(demoState.reminderPreferences);
-      setLoading(false);
-      return;
-    }
-
     if (!isBackendConfigured()) {
       setBackendReachable(false);
       setLoading(false);
@@ -173,39 +178,13 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
     } finally {
       setLoading(false);
     }
-  }, [isDemoMode, demoState]);
+  }, []);
 
   useEffect(() => {
     queueMicrotask(() => {
       void refreshWorkspace();
     });
   }, [refreshWorkspace]);
-
-  const enterDemoMode = useCallback(() => {
-    const fresh = createDemoDataset();
-    setDemoState(fresh);
-    setIsDemoMode(true);
-    setChallenges(fresh.challenges);
-    setRecords(fresh.records);
-    setReminderPrefs(fresh.reminderPreferences);
-    setLoading(false);
-  }, []);
-
-  const exitDemoMode = useCallback(() => {
-    setIsDemoMode(false);
-    setChallenges([]);
-    setRecords([]);
-  }, []);
-
-  const resetDemoData = useCallback(() => {
-    const fresh = createDemoDataset();
-    setDemoState(fresh);
-    if (isDemoMode) {
-      setChallenges(fresh.challenges);
-      setRecords(fresh.records);
-      setReminderPrefs(fresh.reminderPreferences);
-    }
-  }, [isDemoMode]);
 
   const promptPwaInstall = useCallback(async () => {
     if (!installPrompt) return;
@@ -214,30 +193,56 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
     setInstallPrompt(null);
   }, [installPrompt]);
 
+
+  /** Saves the given rules' settings as they are. */
+  const writeRules = useCallback(
+    async (next: ChallengeRule[]): Promise<{ ok: boolean; error?: string }> => {
+      if (next.length === 0) return { ok: true };
+      if (!user) return { ok: false, error: "Not authenticated" };
+      const backend = getBackendClient();
+      for (const rule of next) {
+        const { error } = await backend
+          .from("achievements")
+          .update({ rule_configuration: toRuleConfiguration(rule) })
+          .eq("id", rule.id);
+        if (error) return { ok: false, error: error.message };
+      }
+      await refreshWorkspace();
+      return { ok: true };
+    },
+    [user, refreshWorkspace]
+  );
+
+  const uncompleteActivity = useCallback(
+    async (achievementId: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!user) return { ok: false, error: "Not authenticated" };
+      // Read again, so a check-in saved a moment ago is included.
+      const stored = (await fetchUserWorkspaceData(user.id)).records;
+      const plan = untickPlan(challenges.flatMap((c) => c.rules), stored, achievementId);
+      const backend = getBackendClient();
+      for (const id of plan.recordIds) {
+        const { error } = await backend.from("activity_records").delete().eq("id", id);
+        if (error) return { ok: false, error: error.message };
+      }
+      if (plan.rules.length === 0) await refreshWorkspace();
+      setLastChange(null);
+      return writeRules(plan.rules);
+    },
+    [challenges, user, refreshWorkspace, writeRules]
+  );
+
   const completeActivity = useCallback(
     async (achievementId: string, notes = ""): Promise<{ ok: boolean; error?: string }> => {
       const nowIso = new Date().toISOString();
       const todayDate = nowIso.slice(0, 10);
       const rule = challenges.flatMap((c) => c.rules).find((r) => r.id === achievementId);
       const idempotencyKey = completionKey(achievementId, rule);
-
-      if (isDemoMode) {
-        const newRec: ActivityRecord = {
-          id: `demo-rec-${Date.now()}`,
-          achievementId,
-          completedAt: nowIso,
-          activityDate: todayDate,
-          source: "manual",
-          notes,
-          idempotencyKey,
-        };
-        setDemoState((prev) => ({
-          ...prev,
-          records: [newRec, ...prev.records],
-        }));
-        setRecords((prev) => [newRec, ...prev]);
-        return { ok: true };
-      }
+      const remember = () =>
+        setLastChange({
+          id: Date.now(),
+          label: `Ticked: ${getBadge(rule?.badgeId)?.action ?? rule?.title ?? "task"}`,
+          tickedRuleId: achievementId,
+        });
 
       if (!user) return { ok: false, error: "Not authenticated" };
       const backend = getBackendClient();
@@ -254,21 +259,16 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
       // 23505: this period's check-in is already stored, which is what the user wanted.
       if (error && error.code !== "23505") return { ok: false, error: error.message };
       await refreshWorkspace();
+      if (!error) remember();
       return { ok: true };
     },
-    [isDemoMode, user, challenges, refreshWorkspace]
+    [user, challenges, refreshWorkspace]
   );
 
   const startTracking = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
     const tpl = CHALLENGE_TEMPLATES.find((t) => t.id === BADGE_TEMPLATE_ID)!;
     if (challenges.some((c) => c.rules.length > 0)) return { ok: true };
     const startDate = new Date().toISOString().slice(0, 10);
-
-    if (isDemoMode) {
-      const fresh = createDemoDataset();
-      setDemoState(fresh);
-      return { ok: true };
-    }
 
     if (!user) return { ok: false, error: "Not authenticated" };
     const backend = getBackendClient();
@@ -306,46 +306,32 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
 
     await refreshWorkspace();
     return { ok: true };
-  }, [isDemoMode, user, challenges, refreshWorkspace]);
+  }, [user, challenges, refreshWorkspace]);
 
   const updateRules = useCallback(
     async (
       ruleIds: string[],
       patch: RulePatch | ((rule: ChallengeRule) => RulePatch)
     ): Promise<{ ok: boolean; error?: string }> => {
-      const apply = (list: ChallengeWithRules[]) =>
-        list.map((c) => ({
-          ...c,
-          rules: c.rules.map((r) =>
-            ruleIds.includes(r.id)
-              ? { ...r, ...(typeof patch === "function" ? patch(r) : patch) }
-              : r
-          ),
-        }));
-
-      if (isDemoMode) {
-        setDemoState((prev) => ({ ...prev, challenges: apply(prev.challenges) }));
-        setChallenges(apply);
-        return { ok: true };
+      const previous = challenges.flatMap((c) => c.rules).filter((r) => ruleIds.includes(r.id));
+      const res = await writeRules(
+        previous.map((r) => ({ ...r, ...(typeof patch === "function" ? patch(r) : patch) }))
+      );
+      if (res.ok) {
+        const name = previous.length === 1 ? getBadge(previous[0].badgeId)?.name : undefined;
+        setLastChange({ id: Date.now(), label: `Updated ${name ?? "your progress"}`, previous });
       }
-
-      if (!user) return { ok: false, error: "Not authenticated" };
-      const backend = getBackendClient();
-      const targets = apply(challenges)
-        .flatMap((c) => c.rules)
-        .filter((r) => ruleIds.includes(r.id));
-      for (const rule of targets) {
-        const { error } = await backend
-          .from("achievements")
-          .update({ rule_configuration: toRuleConfiguration(rule) })
-          .eq("id", rule.id);
-        if (error) return { ok: false, error: error.message };
-      }
-      await refreshWorkspace();
-      return { ok: true };
+      return res;
     },
-    [isDemoMode, user, challenges, refreshWorkspace]
+    [challenges, writeRules]
   );
+
+  const undoLastChange = useCallback(async () => {
+    if (!lastChange) return { ok: true };
+    if (lastChange.tickedRuleId) return uncompleteActivity(lastChange.tickedRuleId);
+    setLastChange(null);
+    return writeRules(lastChange.previous ?? []);
+  }, [lastChange, uncompleteActivity, writeRules]);
 
   // Pages judge badges on shared and carried-over check-ins, not just the stored rows.
   const expandedRecords = useMemo(
@@ -354,13 +340,9 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
   );
 
   const updateReminderPrefs = useCallback(
-    async (prefs: Partial<DemoDataset["reminderPreferences"]>) => {
+    async (prefs: Partial<ReminderPrefs>) => {
       const merged = { ...reminderPrefs, ...prefs };
       setReminderPrefs(merged);
-      if (isDemoMode) {
-        setDemoState((prev) => ({ ...prev, reminderPreferences: merged }));
-        return;
-      }
       if (!user) return;
       const backend = getBackendClient();
       await backend.from("reminder_preferences").upsert(
@@ -383,21 +365,18 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
         { onConflict: "user_id" }
       );
     },
-    [isDemoMode, reminderPrefs, user]
+    [reminderPrefs, user]
   );
 
   const signOut = useCallback(async () => {
-    if (isDemoMode) {
-      exitDemoMode();
-      return;
-    }
+    setLastChange(null);
     const backend = getBackendClient();
     await backend.auth.signOut();
     setUser(null);
     setProfile(null);
     setChallenges([]);
     setRecords([]);
-  }, [isDemoMode, exitDemoMode]);
+  }, []);
 
   return (
     <StreakPilotContext.Provider
@@ -405,7 +384,6 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
         loading,
         user,
         profile,
-        isDemoMode,
         backendReachable,
         theme,
         setTheme,
@@ -414,14 +392,15 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
         reminderPrefs,
         canInstallPwa: Boolean(installPrompt),
         promptPwaInstall,
-        enterDemoMode,
-        exitDemoMode,
-        resetDemoData,
         refreshWorkspace,
         completeActivity,
         startTracking,
         updateRules,
         updateReminderPrefs,
+        uncompleteActivity,
+        lastChange,
+        undoLastChange,
+        dismissChange,
         signOut,
       }}
     >

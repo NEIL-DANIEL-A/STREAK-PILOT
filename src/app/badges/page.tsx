@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Pencil, Trophy } from "lucide-react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { BADGE_GROUPS, BadgeGroupCard } from "@/components/badges/BadgeGroupCard";
 import { CheckInForm } from "@/components/badges/CheckInForm";
 import { RewardTracker } from "@/components/badges/RewardTracker";
 import { AppShell } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
 import { BADGE_CHECKED_AT, BADGE_SOURCE_URL, needsCheckIn } from "@/lib/engine";
 
@@ -31,17 +32,17 @@ function BadgesContent() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">Badges</h1>
+      <PageHeader icon={Trophy} title="Badges" note="Tap a badge to mark it earned.">
         {!firstTime && !editing && rules.length > 0 && (
           <button
             onClick={() => setEditing(true)}
-            className="elevated-card px-3 py-1.5 rounded-lg text-xs font-semibold"
+            className="btn-glass inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs"
           >
+            <Pencil className="w-3.5 h-3.5" />
             Update everything at once
           </button>
         )}
-      </div>
+      </PageHeader>
 
       {error && (
         <p role="alert" className="text-xs text-[var(--danger)]">
@@ -56,7 +57,7 @@ function BadgesContent() {
       ) : (
         <>
           <RewardTracker />
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">
+          <div className="grid lg:grid-cols-2 gap-3">
             {BADGE_GROUPS.map((group) => (
               <BadgeGroupCard key={group.title} group={group} rules={rules} onError={setError} />
             ))}

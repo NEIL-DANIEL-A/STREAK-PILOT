@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Bell, CheckCircle2, ClipboardList, Zap } from "lucide-react";
 import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
 
@@ -12,14 +11,15 @@ const STEPS = [
 ];
 
 export default function LandingPage() {
-  const router = useRouter();
-  const { user, enterDemoMode } = useStreakPilot();
+  const { user } = useStreakPilot();
 
   return (
     <div className="min-h-screen flex flex-col max-w-3xl mx-auto px-4">
       <header className="flex items-center justify-between py-5">
         <span className="flex items-center gap-2 font-semibold">
-          <Zap className="w-5 h-5 text-[var(--accent)]" />
+          <span className="btn-primary grid w-8 h-8 place-items-center rounded-xl">
+              <Zap className="w-4 h-4" />
+            </span>
           StreakPilot
         </span>
         <Link
@@ -31,7 +31,7 @@ export default function LandingPage() {
       </header>
 
       <main className="flex-1 flex flex-col justify-center gap-10 py-10">
-        <div className="surface-card rounded-[2rem] px-6 py-12 space-y-5 text-center">
+        <div className="surface-card rounded-3xl px-6 py-12 space-y-5 text-center">
           <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-balance">
             Earn all 21 Builder Center badges.
           </h1>
@@ -42,21 +42,12 @@ export default function LandingPage() {
             <Link href="/auth?mode=signup" className="btn-primary px-6 py-3 rounded-xl">
               Start tracking
             </Link>
-            <button
-              onClick={() => {
-                enterDemoMode();
-                router.push("/dashboard");
-              }}
-              className="surface-card px-6 py-3 rounded-xl font-semibold hover:border-[var(--accent)]"
-            >
-              Try the demo
-            </button>
           </div>
         </div>
 
         <ol className="grid sm:grid-cols-3 gap-3">
           {STEPS.map(({ icon: Icon, title, text }) => (
-            <li key={title} className="surface-card rounded-2xl p-5 space-y-2">
+            <li key={title} className="surface-card rounded-3xl p-5 space-y-2">
               <span className="btn-primary grid w-9 h-9 place-items-center rounded-xl">
                 <Icon className="w-4 h-4" />
               </span>

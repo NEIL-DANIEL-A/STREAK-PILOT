@@ -122,6 +122,38 @@ body::before {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
+  input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 1rem;
+    height: 1rem;
+  }
+  input[type="checkbox"].switch {
+    appearance: none;
+    position: relative;
+    width: 2.75rem;
+    height: 1.5rem;
+    border-radius: 999px;
+    background: var(--border-strong);
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  input[type="checkbox"].switch::after {
+    content: "";
+    position: absolute;
+    top: 0.1875rem;
+    left: 0.1875rem;
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 999px;
+    background: #fff;
+    transition: transform 0.2s;
+  }
+  input[type="checkbox"].switch:checked {
+    background: var(--accent);
+  }
+  input[type="checkbox"].switch:checked::after {
+    transform: translateX(1.25rem);
+  }
   /* Sits over scrolling content, so it needs to be nearly solid. */
   .tab-bar {
     background-color: color-mix(in srgb, var(--bg-primary) 82%, transparent);

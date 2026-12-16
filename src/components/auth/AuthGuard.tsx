@@ -7,13 +7,13 @@ import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const { loading, user, isDemoMode } = useStreakPilot();
+  const { loading, user } = useStreakPilot();
 
   useEffect(() => {
-    if (!loading && !user && !isDemoMode) {
+    if (!loading && !user) {
       router.replace("/auth");
     }
-  }, [loading, user, isDemoMode, router]);
+  }, [loading, user, router]);
 
   if (loading) {
     return (
@@ -24,7 +24,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!user && !isDemoMode) {
+  if (!user) {
     return null;
   }
 
