@@ -1,5 +1,6 @@
 "use client";
 
+import { BADGE_TEMPLATE_ID } from "@/lib/engine/badges";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CheckCircle2, Globe, Loader2, Target, Zap } from "lucide-react";
@@ -78,7 +79,7 @@ export default function OnboardingPage() {
         await createChallengeFromTemplate(selectedTemplateId, undefined, timezone);
       }
       await refreshWorkspace();
-      router.push("/dashboard");
+      router.push(selectedTemplateId === BADGE_TEMPLATE_ID ? "/badges" : "/dashboard");
     } finally {
       setSaving(false);
     }

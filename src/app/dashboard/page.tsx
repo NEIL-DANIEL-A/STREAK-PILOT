@@ -10,14 +10,15 @@ import {
   Clock,
   Flame,
   Plus,
-  ShieldAlert,
   Sparkles,
   Target,
 } from "lucide-react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AppShell } from "@/components/layout/AppShell";
 import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
-import { evaluateRule, prioritizeTasks } from "@/lib/engine";
+import { BADGE_SOURCE_URL, evaluateRule, needsCheckIn, prioritizeTasks } from "@/lib/engine";
+import { StreakResetNotice } from "@/components/badges/StreakResetNotice";
+import { RewardTracker } from "@/components/badges/RewardTracker";
 import { getNotificationPermissionState } from "@/lib/pwa/pushClient";
 
 function DashboardContent() {
@@ -85,12 +86,6 @@ function DashboardContent() {
   const permState =
     typeof window !== "undefined" ? getNotificationPermissionState() : "default";
 
-  // Reward milestone progress
-  const rewardProgressPct =
-    stats.totalAchievements > 0
-      ? Math.round((stats.completedAchievements / stats.totalAchievements) * 100)
-      : 0;
-
   return (
     <div className="space-y-8">
       {toast && (
@@ -134,6 +129,20 @@ function DashboardContent() {
           </Link>
         </div>
       </div>
+
+      {needsCheckIn(challenges.flatMap((c) => c.rules)) && (
+        <div className="surface-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span>Tell us where you are on your badges so your streaks start from the right day.</span>
+          <Link
+            href="/badges"
+            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[var(--accent)] text-slate-950"
+          >
+            Do the badge check-in
+          </Link>
+        </div>
+      )}
+
+      <StreakResetNotice />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -183,6 +192,19 @@ function DashboardContent() {
               Manual check-in • Synced to backend
             </span>
           </div>
+
+          <p className="text-xs text-[var(--text-secondary)]">
+            Do it on{" "}
+            <a
+              href={new URL(BADGE_SOURCE_URL).origin}
+              target="_blank"
+              rel="noreferrer"
+              className="text-[var(--accent)] hover:underline"
+            >
+              Builder Center
+            </a>
+            , then tick it here. A streak that is not ticked before reset starts again from day 1.
+          </p>
 
           {todaysTasks.length === 0 ? (
             <div className="surface-card rounded-2xl p-8 text-center space-y-3">
@@ -325,56 +347,7 @@ function DashboardContent() {
             )}
           </div>
 
-          {/* Reward Progress */}
-          <div className="surface-card rounded-2xl p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold flex items-center gap-2">
-                <Award className="w-4 h-4 text-[var(--accent)]" />
-                Reward Milestone Tracker
-              </h2>
-              <span className="text-xs font-semibold text-[var(--accent)]">
-                {rewardProgressPct}%
-              </span>
-            </div>
-
-            <div className="w-full h-2.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
-              <div
-                className="h-full bg-[var(--accent)] transition-all"
-                style={{ width: `${rewardProgressPct}%` }}
-              />
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 text-center text-xs">
-              {[
-                { label: "Tier 1", pct: 33 },
-                { label: "Tier 2", pct: 66 },
-                { label: "Final", pct: 100 },
-              ].map((m) => {
-                const reached = rewardProgressPct >= m.pct;
-                return (
-                  <div
-                    key={m.label}
-                    className={`p-2 rounded-xl border ${
-                      reached
-                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
-                        : "elevated-card text-[var(--text-muted)]"
-                    }`}
-                  >
-                    <p className="font-semibold">{m.label}</p>
-                    <p className="text-[10px]">{m.pct}%</p>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="rounded-xl p-3 bg-[var(--bg-elevated)] flex items-start gap-2 text-[11px] text-[var(--text-secondary)]">
-              <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-              <span>
-                Manual tracker only. Official badges, vouchers, and eligibility must be
-                confirmed directly on AWS Builder Center.
-              </span>
-            </div>
-          </div>
+          <RewardTracker />
         </div>
       </div>
     </div>

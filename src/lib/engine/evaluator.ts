@@ -153,15 +153,15 @@ export function evaluateRule(
   let isAchievementCompleted = false;
 
   if (rule.ruleType === "DAILY_STREAK") {
-    currentProgress = Math.max(currentStreak, longestStreak);
     isAchievementCompleted = longestStreak >= targetValue;
+    currentProgress = isAchievementCompleted ? longestStreak : currentStreak;
   } else if (
     rule.ruleType === "WEEKLY_STREAK" ||
     rule.ruleType === "CONSECUTIVE_WEEKLY"
   ) {
     const reqPeriods = rule.requiredConsecutivePeriods ?? targetValue;
-    currentProgress = Math.max(currentStreak, longestStreak);
     isAchievementCompleted = longestStreak >= reqPeriods;
+    currentProgress = isAchievementCompleted ? longestStreak : currentStreak;
   } else if (rule.ruleType === "ONE_TIME") {
     currentProgress = records.length > 0 ? 1 : 0;
     isAchievementCompleted = currentProgress >= 1;
@@ -169,6 +169,11 @@ export function evaluateRule(
     // CUMULATIVE_COUNT, MILESTONE, FLEXIBLE_RECURRING
     currentProgress = records.length;
     isAchievementCompleted = currentProgress >= targetValue;
+  }
+
+  if (rule.earnedAt) {
+    isAchievementCompleted = true;
+    currentProgress = targetValue;
   }
 
   const progressPercentage = Math.min(

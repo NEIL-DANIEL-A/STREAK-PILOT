@@ -1,3 +1,4 @@
+import { BADGE_CHECKED_AT, BADGE_SOURCE_URL, BADGE_TEMPLATE_ID, badgeRules } from "./badges";
 import type { ChallengeRule } from "./types";
 
 export interface ChallengeTemplate {
@@ -10,107 +11,26 @@ export interface ChallengeTemplate {
   verificationStatus: "verified" | "requires_user_verification";
   lastVerifiedAt: string;
   defaultTimezone: string;
+  /** The programme dictates the reset clock, so the user's timezone must not replace it. */
+  fixedTimezone?: boolean;
   rules: Omit<ChallengeRule, "id" | "challengeId" | "startDate">[];
 }
 
-/**
- * Data-driven challenge templates.
- * Note: AWS Builder Center Student Rewards requirements are marked
- * `requires_user_verification` so users can customize or verify them against
- * the official AWS Builder Center page without modifying source code.
- */
+/** Data-driven challenge templates. */
 export const CHALLENGE_TEMPLATES: ChallengeTemplate[] = [
   {
-    id: "tpl-aws-builder-student-rewards",
+    id: BADGE_TEMPLATE_ID,
     name: "AWS Builder Center Student Rewards",
     description:
-      "Configurable tracker for AWS Builder Center student community activities, daily engagement streaks, weekly polls, and reading milestones. Verify exact badge criteria on AWS Builder Center.",
+      "All 21 Builder Center badges with the 7, 14 and 21 badge rewards. One check-in counts toward every badge it applies to. Some requirements are unconfirmed and marked as such.",
     category: "Community & Cloud",
-    sourceUrl: "https://community.aws/",
-    version: "2026.1-configurable",
+    sourceUrl: BADGE_SOURCE_URL,
+    version: "2026.12",
     verificationStatus: "requires_user_verification",
-    lastVerifiedAt: "2026-12-15",
+    lastVerifiedAt: BADGE_CHECKED_AT,
     defaultTimezone: "UTC",
-    rules: [
-      {
-        title: "Daily Builder Center Login",
-        description: "Sign in to AWS Builder Center once per UTC day.",
-        ruleType: "DAILY_STREAK",
-        frequency: "daily",
-        requiredActivity: "daily_login",
-        targetValue: 30,
-        timezone: "UTC",
-        dailyResetHour: 0,
-        reminderConfig: { enabled: true, advanceHours: 6, dailyHour: 9 },
-        verificationStatus: "requires_user_verification",
-        sourceUrl: "https://community.aws/",
-      },
-      {
-        title: "Daily Article Like",
-        description: "Like at least one community article per UTC day.",
-        ruleType: "DAILY_STREAK",
-        frequency: "daily",
-        requiredActivity: "daily_like",
-        targetValue: 14,
-        timezone: "UTC",
-        dailyResetHour: 0,
-        reminderConfig: { enabled: true, advanceHours: 6, dailyHour: 18 },
-        verificationStatus: "requires_user_verification",
-        sourceUrl: "https://community.aws/",
-      },
-      {
-        title: "Weekly Featured Poll Vote",
-        description: "Vote in the featured community poll before the weekly UTC reset.",
-        ruleType: "CONSECUTIVE_WEEKLY",
-        frequency: "weekly",
-        requiredActivity: "weekly_poll",
-        targetValue: 4,
-        requiredConsecutivePeriods: 4,
-        timezone: "UTC",
-        weekStartDay: 1,
-        dailyResetHour: 0,
-        reminderConfig: { enabled: true, advanceHours: 24 },
-        verificationStatus: "requires_user_verification",
-        sourceUrl: "https://community.aws/",
-      },
-      {
-        title: "Community Reading Milestone",
-        description: "Read 20 AWS Builder Center articles.",
-        ruleType: "CUMULATIVE_COUNT",
-        frequency: "flexible",
-        requiredActivity: "read_article",
-        targetValue: 20,
-        timezone: "UTC",
-        reminderConfig: { enabled: true, advanceHours: 12 },
-        verificationStatus: "requires_user_verification",
-        sourceUrl: "https://community.aws/",
-      },
-      {
-        title: "Publish Community Article",
-        description: "Publish an original technical article on AWS Builder Center.",
-        ruleType: "WEEKLY_STREAK",
-        frequency: "weekly",
-        requiredActivity: "publish_article",
-        targetValue: 2,
-        timezone: "UTC",
-        weekStartDay: 1,
-        reminderConfig: { enabled: true, advanceHours: 24 },
-        verificationStatus: "requires_user_verification",
-        sourceUrl: "https://community.aws/",
-      },
-      {
-        title: "Complete Builder Profile",
-        description: "One-time profile setup (avatar, bio, and interests).",
-        ruleType: "ONE_TIME",
-        frequency: "once",
-        requiredActivity: "profile_setup",
-        targetValue: 1,
-        timezone: "UTC",
-        reminderConfig: { enabled: false },
-        verificationStatus: "requires_user_verification",
-        sourceUrl: "https://community.aws/",
-      },
-    ],
+    fixedTimezone: true,
+    rules: badgeRules(),
   },
   {
     id: "tpl-100-days-of-code",

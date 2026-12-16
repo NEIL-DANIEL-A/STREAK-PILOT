@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { BADGE_TEMPLATE_ID } from "@/lib/engine/badges";
 import React, { useState } from "react";
 import {
   AlertCircle,
@@ -23,6 +25,7 @@ function ChallengesContent() {
     updateChallengeStatus,
     deleteChallenge,
   } = useStreakPilot();
+  const router = useRouter();
 
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [customName, setCustomName] = useState("");
@@ -35,8 +38,9 @@ function ChallengesContent() {
 
   const handleUseTemplate = async (templateId: string) => {
     setBusy(true);
-    await createChallengeFromTemplate(templateId);
+    const res = await createChallengeFromTemplate(templateId);
     setBusy(false);
+    if (res.ok && templateId === BADGE_TEMPLATE_ID) router.push("/badges");
   };
 
   const handleCreateCustom = async (e: React.FormEvent) => {

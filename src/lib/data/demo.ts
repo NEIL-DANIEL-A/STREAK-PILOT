@@ -1,5 +1,5 @@
 import { DateTime } from "luxon";
-import type { ActivityRecord, ChallengeWithRules } from "@/lib/engine";
+import { badgeRules, type ActivityRecord, type ChallengeWithRules } from "@/lib/engine";
 
 export interface DemoDataset {
   displayName: string;
@@ -23,7 +23,7 @@ export interface DemoDataset {
  * - Student with multiple active achievements
  * - 27-day login streak (today's login still pending!)
  * - Incomplete daily like action
- * - Pending weekly featured poll
+ * - Pending weekly wish vote
  * - Cumulative reading objective (14 / 20 articles)
  */
 export function createDemoDataset(now: Date = new Date()): DemoDataset {
@@ -35,86 +35,15 @@ export function createDemoDataset(now: Date = new Date()): DemoDataset {
       id: "demo-chal-aws",
       name: "AWS Builder Center Student Rewards",
       status: "active",
-      rules: [
-        {
-          id: "demo-rule-login",
-          challengeId: "demo-chal-aws",
-          title: "Daily Builder Center Login",
-          description: "Sign in to AWS Builder Center once per UTC day.",
-          ruleType: "DAILY_STREAK",
-          frequency: "daily",
-          requiredActivity: "daily_login",
-          targetValue: 30,
-          startDate,
-          timezone: "UTC",
-          dailyResetHour: 0,
-          reminderConfig: { enabled: true, advanceHours: 8 },
-          verificationStatus: "requires_user_verification",
-          sourceUrl: "https://community.aws/",
-        },
-        {
-          id: "demo-rule-like",
-          challengeId: "demo-chal-aws",
-          title: "Daily Article Like",
-          description: "Like at least one community article today.",
-          ruleType: "DAILY_STREAK",
-          frequency: "daily",
-          requiredActivity: "daily_like",
-          targetValue: 14,
-          startDate,
-          timezone: "UTC",
-          dailyResetHour: 0,
-          reminderConfig: { enabled: true, advanceHours: 8 },
-          verificationStatus: "requires_user_verification",
-          sourceUrl: "https://community.aws/",
-        },
-        {
-          id: "demo-rule-poll",
-          challengeId: "demo-chal-aws",
-          title: "Weekly Featured Poll Vote",
-          description: "Vote in this week's featured poll before the weekly UTC reset.",
-          ruleType: "CONSECUTIVE_WEEKLY",
-          frequency: "weekly",
-          requiredActivity: "weekly_poll",
-          targetValue: 4,
-          requiredConsecutivePeriods: 4,
-          startDate,
-          timezone: "UTC",
-          weekStartDay: 1,
-          reminderConfig: { enabled: true, advanceHours: 48 },
-          verificationStatus: "requires_user_verification",
-          sourceUrl: "https://community.aws/",
-        },
-        {
-          id: "demo-rule-read",
-          challengeId: "demo-chal-aws",
-          title: "Read 20 Community Articles",
-          description: "Cumulative reading milestone for AWS Builder Center articles.",
-          ruleType: "CUMULATIVE_COUNT",
-          frequency: "flexible",
-          requiredActivity: "read_article",
-          targetValue: 20,
-          startDate,
-          timezone: "UTC",
-          reminderConfig: { enabled: true, advanceHours: 12 },
-          verificationStatus: "requires_user_verification",
-          sourceUrl: "https://community.aws/",
-        },
-        {
-          id: "demo-rule-profile",
-          challengeId: "demo-chal-aws",
-          title: "Complete Builder Profile",
-          description: "One-time profile setup with bio and avatar.",
-          ruleType: "ONE_TIME",
-          frequency: "once",
-          requiredActivity: "profile_setup",
-          targetValue: 1,
-          startDate,
-          timezone: "UTC",
-          verificationStatus: "requires_user_verification",
-          sourceUrl: "https://community.aws/",
-        },
-      ],
+      rules: badgeRules().map((r) => ({
+        ...r,
+        id: `demo-${r.badgeId}`,
+        challengeId: "demo-chal-aws",
+        startDate,
+        setupAt: startDate,
+        earnedAt:
+          r.badgeId === "hello-world" || r.badgeId === "photo-finisher" ? startDate : null,
+      })),
     },
     {
       id: "demo-chal-cert",
@@ -146,7 +75,7 @@ export function createDemoDataset(now: Date = new Date()): DemoDataset {
     const dt = nowUtc.minus({ days: d }).set({ hour: 10, minute: 15 }).toISO()!;
     records.push({
       id: `demo-rec-login-${d}`,
-      achievementId: "demo-rule-login",
+      achievementId: "demo-visit-7",
       completedAt: dt,
       source: "manual",
     });
@@ -157,18 +86,18 @@ export function createDemoDataset(now: Date = new Date()): DemoDataset {
     const dt = nowUtc.minus({ days: d }).set({ hour: 14, minute: 30 }).toISO()!;
     records.push({
       id: `demo-rec-like-${d}`,
-      achievementId: "demo-rule-like",
+      achievementId: "demo-like-7",
       completedAt: dt,
       source: "manual",
     });
   }
 
-  // 2 consecutive previous weeks of poll votes (this week pending!)
+  // 2 consecutive previous weeks of wish votes (this week pending!)
   for (let w = 1; w <= 2; w++) {
     const dt = nowUtc.minus({ weeks: w }).toISO()!;
     records.push({
       id: `demo-rec-poll-${w}`,
-      achievementId: "demo-rule-poll",
+      achievementId: "demo-wish-vote-4",
       completedAt: dt,
       source: "manual",
     });
@@ -179,19 +108,11 @@ export function createDemoDataset(now: Date = new Date()): DemoDataset {
     const dt = nowUtc.minus({ days: i % 14, hours: i }).toISO()!;
     records.push({
       id: `demo-rec-read-${i}`,
-      achievementId: "demo-rule-read",
+      achievementId: "demo-read-10",
       completedAt: dt,
       source: "manual",
     });
   }
-
-  // Profile completed
-  records.push({
-    id: "demo-rec-profile-1",
-    achievementId: "demo-rule-profile",
-    completedAt: nowUtc.minus({ days: 27 }).toISO()!,
-    source: "manual",
-  });
 
   // Today's study module completed
   records.push({

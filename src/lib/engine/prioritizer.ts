@@ -1,3 +1,4 @@
+import { activeTierRules, getBadge } from "./badges";
 import { evaluateRule } from "./evaluator";
 import type {
   ActivityRecord,
@@ -31,7 +32,7 @@ export function prioritizeTasks(
   for (const challenge of challenges) {
     if (challenge.status !== "active") continue;
 
-    for (const rule of challenge.rules) {
+    for (const rule of activeTierRules(challenge.rules, records, now)) {
       const evaluation = evaluateRule(rule, records, now);
       if (evaluation.isAchievementCompleted) continue;
 
@@ -43,6 +44,7 @@ export function prioritizeTasks(
 
       let score = 20;
       const reasons: string[] = [];
+      const badge = getBadge(rule.badgeId);
 
       if (evaluation.isCompletedForCurrentPeriod) {
         score = 5;
@@ -97,6 +99,8 @@ export function prioritizeTasks(
         }
       }
 
+      if (badge) reasons.unshift(`Next badge: ${badge.name}.`);
+
       const priority: TaskPriority =
         score >= 75
           ? "critical"
@@ -110,7 +114,7 @@ export function prioritizeTasks(
         achievementId: rule.id,
         challengeId: challenge.id,
         challengeName: challenge.name,
-        title: rule.title,
+        title: badge?.action ?? rule.title,
         description: rule.description,
         ruleType: rule.ruleType,
         priority,

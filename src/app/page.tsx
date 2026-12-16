@@ -102,7 +102,7 @@ export default function LandingPage() {
           </h1>
 
           <p className="text-lg text-[var(--text-secondary)] leading-relaxed">
-            Turn recurring badge requirements—daily logins, weekly polls, reading
+            Turn recurring badge requirements—daily visits, weekly wish votes, reading
             milestones, and certification sprints—into timezone-aware scheduled tasks
             with Web Push reminders that arrive even when your browser is closed.
           </p>
@@ -162,7 +162,7 @@ export default function LandingPage() {
                 <div className="flex items-start gap-3">
                   <div className="w-5 h-5 rounded-md border-2 border-red-400 mt-0.5 shrink-0" />
                   <div>
-                    <p className="text-sm font-medium">Daily Builder Center Login</p>
+                    <p className="text-sm font-medium">Visit Builder Center</p>
                     <p className="text-xs text-red-400 mt-0.5">
                       Streak at risk • Resets in 2h 15m (UTC)
                     </p>
@@ -177,7 +177,7 @@ export default function LandingPage() {
                 <div className="flex items-start gap-3">
                   <div className="w-5 h-5 rounded-md border-2 border-[var(--accent)] mt-0.5 shrink-0" />
                   <div>
-                    <p className="text-sm font-medium">Weekly Featured Poll Vote</p>
+                    <p className="text-sm font-medium">Vote on a wish this week</p>
                     <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                       2 consecutive weeks • Due Sunday 23:59 UTC
                     </p>
@@ -193,7 +193,7 @@ export default function LandingPage() {
                   <CheckCircle2 className="w-5 h-5 text-[var(--success)] mt-0.5 shrink-0" />
                   <div>
                     <p className="text-sm font-medium line-through">
-                      Read Community Article (14 / 20)
+                      Read an article (14 / 20)
                     </p>
                     <p className="text-xs text-[var(--text-muted)] mt-0.5">
                       70% complete • 6 articles remaining
@@ -233,7 +233,7 @@ export default function LandingPage() {
               {
                 icon: Flame,
                 title: "Silent Streak Loss",
-                desc: "Standard reminders don't know if you already completed today's check-in or if a 4-week consecutive poll streak is at risk.",
+                desc: "Standard reminders don't know if you already completed today's check-in or if a 4-week wish vote streak is at risk.",
               },
               {
                 icon: Bell,

@@ -17,6 +17,7 @@ import {
   Settings,
   Sun,
   Target,
+  Trophy,
   X,
   Zap,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/badges", label: "Badges", icon: Trophy },
   { href: "/challenges", label: "Challenges", icon: Target },
   { href: "/achievements", label: "Achievements", icon: Award },
   { href: "/calendar", label: "Calendar", icon: Calendar },

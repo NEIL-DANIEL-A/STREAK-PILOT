@@ -40,7 +40,7 @@ test.describe("StreakPilot Core Workflows", () => {
 
     // Complete daily login task
     await page
-      .getByRole("button", { name: /Mark Daily Builder Center Login complete/i })
+      .getByRole("button", { name: /Mark Visit Builder Center complete/i })
       .click();
     await expect(page.getByText(/Recorded completion/i)).toBeVisible();
 

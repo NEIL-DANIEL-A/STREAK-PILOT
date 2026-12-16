@@ -1,11 +1,14 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { getBackendClient, isBackendConfigured } from "@/lib/amplify/client";
 import { createDemoDataset, type DemoDataset } from "@/lib/data/demo";
 import { fetchUserWorkspaceData, type UserProfile } from "@/lib/data/repository";
 import {
   CHALLENGE_TEMPLATES,
+  completionKey,
+  expandBadgeRecords,
+  toRuleConfiguration,
   type ActivityRecord,
   type ChallengeRule,
   type ChallengeWithRules,
@@ -22,6 +25,8 @@ export interface AuthUser {
   email?: string;
   name?: string;
 }
+
+type RulePatch = Pick<ChallengeRule, "earnedAt" | "baseline" | "setupAt">;
 
 interface StreakPilotContextValue {
   loading: boolean;
@@ -60,6 +65,10 @@ interface StreakPilotContextValue {
     status: "active" | "paused" | "completed" | "archived"
   ) => Promise<void>;
   deleteChallenge: (challengeId: string) => Promise<void>;
+  updateRules: (
+    ruleIds: string[],
+    patch: RulePatch | ((rule: ChallengeRule) => RulePatch)
+  ) => Promise<{ ok: boolean; error?: string }>;
   updateReminderPrefs: (prefs: Partial<DemoDataset["reminderPreferences"]>) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -203,7 +212,8 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
     async (achievementId: string, notes = ""): Promise<{ ok: boolean; error?: string }> => {
       const nowIso = new Date().toISOString();
       const todayDate = nowIso.slice(0, 10);
-      const idempotencyKey = `${achievementId}:${todayDate}:${Date.now()}`;
+      const rule = challenges.flatMap((c) => c.rules).find((r) => r.id === achievementId);
+      const idempotencyKey = completionKey(achievementId, rule);
 
       if (isDemoMode) {
         const newRec: ActivityRecord = {
@@ -235,11 +245,12 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
         idempotency_key: idempotencyKey,
       });
 
-      if (error) return { ok: false, error: error.message };
+      // 23505: this period's check-in is already stored, which is what the user wanted.
+      if (error && error.code !== "23505") return { ok: false, error: error.message };
       await refreshWorkspace();
       return { ok: true };
     },
-    [isDemoMode, user, refreshWorkspace]
+    [isDemoMode, user, challenges, refreshWorkspace]
   );
 
   const createChallengeFromTemplate = useCallback(
@@ -251,6 +262,10 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
       const tpl = CHALLENGE_TEMPLATES.find((t) => t.id === templateId);
       if (!tpl) return { ok: false, error: "Template not found" };
       const startDate = new Date().toISOString().slice(0, 10);
+      const zone = tpl.fixedTimezone ? tpl.defaultTimezone : timezone || tpl.defaultTimezone;
+      if (tpl.fixedTimezone && challenges.some((c) => c.rules.some((r) => r.badgeId))) {
+        return { ok: false, error: "You are already tracking these badges." };
+      }
 
       if (isDemoMode) {
         const newChalId = `demo-chal-${Date.now()}`;
@@ -263,7 +278,7 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
             id: `demo-rule-${Date.now()}-${idx}`,
             challengeId: newChalId,
             startDate,
-            timezone: timezone || r.timezone || "UTC",
+            timezone: zone,
           })),
         };
         setDemoState((prev) => ({
@@ -285,7 +300,7 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
           category: tpl.category,
           status: "active",
           start_date: startDate,
-          timezone: timezone || tpl.defaultTimezone,
+          timezone: zone,
         })
         .select()
         .single();
@@ -302,14 +317,7 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
         frequency: r.frequency,
         required_activity: r.requiredActivity,
         target_value: r.targetValue,
-        rule_configuration: {
-          dailyResetHour: r.dailyResetHour ?? 0,
-          weekStartDay: r.weekStartDay ?? 1,
-          requiredConsecutivePeriods: r.requiredConsecutivePeriods,
-          reminderConfig: r.reminderConfig,
-          verificationStatus: r.verificationStatus,
-          sourceUrl: r.sourceUrl,
-        },
+        rule_configuration: toRuleConfiguration(r),
       }));
 
       const { error: achErr } = await backend.from("achievements").insert(achPayload);
@@ -318,7 +326,7 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
       await refreshWorkspace();
       return { ok: true };
     },
-    [isDemoMode, user, refreshWorkspace]
+    [isDemoMode, user, challenges, refreshWorkspace]
   );
 
   const createCustomChallenge = useCallback(
@@ -384,11 +392,7 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
             frequency: r.frequency,
             required_activity: r.requiredActivity,
             target_value: r.targetValue,
-            rule_configuration: {
-              dailyResetHour: r.dailyResetHour ?? 0,
-              weekStartDay: r.weekStartDay ?? 1,
-              reminderConfig: r.reminderConfig,
-            },
+            rule_configuration: toRuleConfiguration(r),
           }))
         );
         if (achErr) return { ok: false, error: achErr.message };
@@ -436,6 +440,51 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
       await refreshWorkspace();
     },
     [isDemoMode, refreshWorkspace]
+  );
+
+  const updateRules = useCallback(
+    async (
+      ruleIds: string[],
+      patch: RulePatch | ((rule: ChallengeRule) => RulePatch)
+    ): Promise<{ ok: boolean; error?: string }> => {
+      const apply = (list: ChallengeWithRules[]) =>
+        list.map((c) => ({
+          ...c,
+          rules: c.rules.map((r) =>
+            ruleIds.includes(r.id)
+              ? { ...r, ...(typeof patch === "function" ? patch(r) : patch) }
+              : r
+          ),
+        }));
+
+      if (isDemoMode) {
+        setDemoState((prev) => ({ ...prev, challenges: apply(prev.challenges) }));
+        setChallenges(apply);
+        return { ok: true };
+      }
+
+      if (!user) return { ok: false, error: "Not authenticated" };
+      const backend = getBackendClient();
+      const targets = apply(challenges)
+        .flatMap((c) => c.rules)
+        .filter((r) => ruleIds.includes(r.id));
+      for (const rule of targets) {
+        const { error } = await backend
+          .from("achievements")
+          .update({ rule_configuration: toRuleConfiguration(rule) })
+          .eq("id", rule.id);
+        if (error) return { ok: false, error: error.message };
+      }
+      await refreshWorkspace();
+      return { ok: true };
+    },
+    [isDemoMode, user, challenges, refreshWorkspace]
+  );
+
+  // Pages judge badges on shared and carried-over check-ins, not just the stored rows.
+  const expandedRecords = useMemo(
+    () => expandBadgeRecords(challenges.flatMap((c) => c.rules), records),
+    [challenges, records]
   );
 
   const updateReminderPrefs = useCallback(
@@ -494,7 +543,7 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
         theme,
         setTheme,
         challenges,
-        records,
+        records: expandedRecords,
         reminderPrefs,
         canInstallPwa: Boolean(installPrompt),
         promptPwaInstall,
@@ -507,6 +556,7 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
         createCustomChallenge,
         updateChallengeStatus,
         deleteChallenge,
+        updateRules,
         updateReminderPrefs,
         signOut,
       }}

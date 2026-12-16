@@ -41,6 +41,14 @@ export interface ChallengeRule {
   verificationStatus?: VerificationStatus;
   sourceUrl?: string;
   lastVerifiedAt?: string;
+  /** Set for AWS Builder Center badges; see badges.ts. */
+  badgeId?: string;
+  /** The user says Builder Center already awarded this badge. */
+  earnedAt?: string | null;
+  /** When the user last answered the badge check-in; unset means still to be asked. */
+  setupAt?: string | null;
+  /** Progress the user had before tracking: a streak length or count as of a date. */
+  baseline?: { count: number; asOf: string } | null;
 }
 
 export interface ActivityRecord {

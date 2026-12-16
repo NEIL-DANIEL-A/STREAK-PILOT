@@ -6,7 +6,7 @@ import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Repeat, Target } f
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AppShell } from "@/components/layout/AppShell";
 import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
-import { getDailyPeriodWindow } from "@/lib/engine";
+import { activeTierRules, getBadge, getDailyPeriodWindow } from "@/lib/engine";
 
 function CalendarContent() {
   const { challenges, records } = useStreakPilot();
@@ -95,7 +95,7 @@ function CalendarContent() {
           const isSunday = day.weekday === 7;
 
           const dayRules = filteredChallenges.flatMap((c) =>
-            c.rules.map((r) => {
+            activeTierRules(c.rules, records).map((r) => {
               const completedOnDay = records.some(
                 (rec) =>
                   rec.achievementId === r.id &&
@@ -151,7 +151,7 @@ function CalendarContent() {
                         ) : (
                           <Repeat className="w-3 h-3 shrink-0 text-[var(--accent)]" />
                         )}
-                        <span className="truncate">{rule.title}</span>
+                        <span className="truncate">{getBadge(rule.badgeId)?.action ?? rule.title}</span>
                       </div>
                     </div>
                   ))}

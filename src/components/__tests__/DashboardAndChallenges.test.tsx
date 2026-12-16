@@ -37,12 +37,12 @@ describe("Dashboard & Challenges Interactive Workflows", () => {
     expect(screen.getByText("27d")).toBeInTheDocument();
 
     const completeBtn = screen.getByRole("button", {
-      name: /Mark Daily Builder Center Login complete/i,
+      name: /Mark Visit Builder Center complete/i,
     });
     fireEvent.click(completeBtn);
 
     expect(
-      await screen.findByText(/Recorded completion for "Daily Builder Center Login"/i)
+      await screen.findByText(/Recorded completion for "Visit Builder Center"/i)
     ).toBeInTheDocument();
   });
 

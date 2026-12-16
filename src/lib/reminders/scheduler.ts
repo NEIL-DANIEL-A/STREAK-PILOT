@@ -1,5 +1,13 @@
 import { DateTime } from "luxon";
-import { evaluateRule, getDailyPeriodWindow, getWeeklyPeriodWindow, normalizeTimezone } from "@/lib/engine";
+import {
+  activeTierRules,
+  evaluateRule,
+  expandBadgeRecords,
+  getBadge,
+  getDailyPeriodWindow,
+  getWeeklyPeriodWindow,
+  normalizeTimezone,
+} from "@/lib/engine";
 import type { ActivityRecord, ChallengeRule } from "@/lib/engine";
 
 export interface QuietHoursConfig {
@@ -49,6 +57,24 @@ export function isWithinQuietHours(
 }
 
 /**
+ * The last moment a reminder can still reach the user: the period's reset, or the
+ * start of quiet hours when the reset falls inside them.
+ */
+export function reminderDeadline(
+  periodEnd: Date,
+  timezone: string,
+  quietHours: QuietHoursConfig
+): Date {
+  if (!isWithinQuietHours(new Date(periodEnd.getTime() - 60_000), timezone, quietHours)) {
+    return periodEnd;
+  }
+  const end = DateTime.fromJSDate(periodEnd).setZone(normalizeTimezone(timezone));
+  let quietStart = end.set({ hour: quietHours.startHour, minute: 0, second: 0, millisecond: 0 });
+  if (quietStart >= end) quietStart = quietStart.minus({ days: 1 });
+  return quietStart.toJSDate();
+}
+
+/**
  * Determines which reminders should be dispatched right now for a given user,
  * respecting quiet hours, completion state, and idempotency keys already sent.
  */
@@ -69,7 +95,9 @@ export function computePendingReminders(
 
   const candidates: ReminderCandidate[] = [];
 
-  for (const rule of rules) {
+  const allRecords = expandBadgeRecords(rules, records);
+
+  for (const rule of activeTierRules(rules, allRecords, now)) {
     const evalRes = evaluateRule(
       {
         ...rule,
@@ -79,13 +107,27 @@ export function computePendingReminders(
           dailyHour: rule.reminderConfig?.dailyHour,
         },
       },
-      records,
+      allRecords,
       now
     );
 
-    if (!evalRes.shouldSendReminder || evalRes.isCompletedForCurrentPeriod) {
+    const deadline = reminderDeadline(
+      new Date(evalRes.currentPeriodEnd),
+      profile.timezone,
+      profile.quietHours
+    );
+    const hoursLeft = (deadline.getTime() - now.getTime()) / 3_600_000;
+    const closingSoon =
+      (rule.reminderConfig?.enabled ?? true) &&
+      evalRes.isDue &&
+      hoursLeft > 0 &&
+      hoursLeft <= (rule.reminderConfig?.advanceHours ?? profile.advanceHours);
+
+    if (!(evalRes.shouldSendReminder || closingSoon) || evalRes.isCompletedForCurrentPeriod) {
       continue;
     }
+    const isFinalCall = hoursLeft > 0 && hoursLeft <= 2;
+    const label = getBadge(rule.badgeId)?.action ?? rule.title;
 
     const isWeekly =
       rule.ruleType === "WEEKLY_STREAK" || rule.ruleType === "CONSECUTIVE_WEEKLY";
@@ -99,21 +141,24 @@ export function computePendingReminders(
         ? "high"
         : "normal";
 
-    const idempotencyKey = `rem:${profile.userId}:${rule.id}:${periodKey}:${urgency}`;
+    const idempotencyKey = `rem:${profile.userId}:${rule.id}:${periodKey}:${urgency}${isFinalCall ? ":final" : ""}`;
     if (sentIdempotencyKeys.has(idempotencyKey)) {
       continue;
     }
 
     const body = evalRes.streakAtRisk
-      ? `Your ${evalRes.currentStreak}-${isWeekly ? "week" : "day"} streak is at risk! Complete "${rule.title}" before reset.`
-      : `"${rule.title}" is due soon (${rule.timezone}).`;
+      ? `Your ${evalRes.currentStreak}-${isWeekly ? "week" : "day"} streak is at risk! Complete "${label}" before reset.`
+      : `"${label}" is due soon.`;
+    const resetLocal = DateTime.fromISO(evalRes.currentPeriodEnd)
+      .setZone(normalizeTimezone(profile.timezone))
+      .toFormat("ccc h:mm a");
 
     candidates.push({
       userId: profile.userId,
       achievementId: rule.id,
       challengeId: rule.challengeId,
-      title: evalRes.streakAtRisk ? `Streak at Risk: ${rule.title}` : `Reminder: ${rule.title}`,
-      body,
+      title: `${isFinalCall ? "Last call" : evalRes.streakAtRisk ? "Streak at Risk" : "Reminder"}: ${label}`,
+      body: `${body} Resets ${resetLocal} your time.`,
       url: `/dashboard?highlight=${encodeURIComponent(rule.id)}`,
       idempotencyKey,
       urgency,
