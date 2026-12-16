@@ -1,7 +1,7 @@
 {
-  "name": "StreakPilot — Achievement & Streak Tracker",
+  "name": "StreakPilot — Builder Badge Tracker",
   "short_name": "StreakPilot",
-  "description": "Never lose an achievement because you forgot to complete a small activity.",
+  "description": "Track all 21 AWS Builder Center badges.",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",

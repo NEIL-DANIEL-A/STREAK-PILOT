@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServiceRoleClient } from "@/lib/amplify/server";
+import { createAuthAdminClient, createServiceRoleClient } from "@/lib/amplify/server";
+import { eveningEmailTasks, sendReminderEmail } from "@/lib/reminders/email";
 import { computePendingReminders } from "@/lib/reminders/scheduler";
 import { sendWebPushNotification } from "@/lib/reminders/webpush";
 import type { ActivityRecord, ChallengeRule } from "@/lib/engine";
@@ -23,14 +24,16 @@ export async function POST(request: NextRequest) {
   try {
     const { data: prefs, error: prefsError } = await admin
       .from("reminder_preferences")
-      .select("*")
-      .eq("enabled", true);
+      .select("*");
 
     if (prefsError) {
       return NextResponse.json({ ok: false, error: prefsError.message }, { status: 500 });
     }
 
     let totalSent = 0;
+    let totalEmailed = 0;
+    let totalEmailFailed = 0;
+    const appUrl = (process.env.STREAKPILOT_URL || request.nextUrl.origin).replace(/\/$/, "");
     let totalSkippedQuiet = 0;
     let totalExpiredRemoved = 0;
 
@@ -46,13 +49,13 @@ export async function POST(request: NextRequest) {
           admin.from("push_subscriptions").select("id, endpoint, public_key, auth_key").eq("user_id", userId),
         ]);
 
-      if (!subs || subs.length === 0 || !challenges || challenges.length === 0) {
+      if (!challenges || challenges.length === 0) {
         continue;
       }
 
       const challengeMap = new Map(challenges.map((c) => [c.id, c]));
       const rules: ChallengeRule[] = (achievements ?? [])
-        .filter((a) => challengeMap.has(a.challenge_id))
+        .filter((a) => challengeMap.has(a.challenge_id) && a.rule_configuration?.badgeId)
         .map((a) => {
           const ch = challengeMap.get(a.challenge_id)!;
           return {
@@ -81,13 +84,65 @@ export async function POST(request: NextRequest) {
       }));
 
       const sentKeys = new Set((logs ?? []).map((l) => l.idempotency_key as string));
+      const advanceHours =
+        (pref.advance_reminder_settings as { advanceHours?: number })?.advanceHours ?? 6;
+
       const quietHours = (pref.quiet_hours as { enabled: boolean; startHour: number; endHour: number }) ?? {
         enabled: true,
         startHour: 22,
         endHour: 7,
       };
-      const advanceHours =
-        (pref.advance_reminder_settings as { advanceHours?: number })?.advanceHours ?? 6;
+      // Evening email to the sign-up address, independent of push.
+      if (pref.daily_preferences?.emailEnabled ?? true) {
+        const { data: profile, error: profileError } = await admin
+          .from("profiles")
+          .select("last_seen_at")
+          .eq("id", userId)
+          .maybeSingle();
+        const tasks =
+          profileError || !profile
+            ? null
+            : eveningEmailTasks({
+                now,
+                lastSeenAt: profile.last_seen_at,
+                timezone: pref.timezone || "UTC",
+                eveningHour: pref.daily_preferences?.eveningHour ?? 20,
+                quietHours,
+                rules,
+                records: mappedRecords,
+              });
+        const key = `email:${userId}:${now.toISOString().slice(0, 10)}`;
+        if (profileError) totalEmailFailed += 1;
+        if (tasks && !sentKeys.has(key)) {
+          // Claim the day first, so overlapping runs cannot send it twice.
+          const { error: claimError } = await admin.from("notification_logs").insert({
+            user_id: userId,
+            notification_type: "email",
+            idempotency_key: key,
+            scheduled_at: now.toISOString(),
+            delivery_status: "pending",
+          });
+          if (!claimError) {
+            // The address comes from the sign-up account, never from editable profile data.
+            const { data } = await createAuthAdminClient().getUser({ id: userId });
+            const res = data.user?.email
+              ? await sendReminderEmail(data.user.email, tasks, appUrl)
+              : { success: false, error: "No email on the account" };
+            if (res.success) totalEmailed += 1;
+            else totalEmailFailed += 1;
+            await admin
+              .from("notification_logs")
+              .update({
+                delivered_at: res.success ? now.toISOString() : null,
+                delivery_status: res.success ? "sent" : "failed",
+                error_message: res.success ? null : res.error,
+              })
+              .eq("idempotency_key", key);
+          }
+        }
+      }
+
+      if (!pref.enabled || !subs || subs.length === 0) continue;
 
       const { candidates, skippedQuietHours } = computePendingReminders(
         {
@@ -151,6 +206,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       totalSent,
+      totalEmailed,
+      totalEmailFailed,
       totalSkippedQuiet,
       totalExpiredRemoved,
       timestamp: now.toISOString(),

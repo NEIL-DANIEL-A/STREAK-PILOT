@@ -16,10 +16,8 @@ describe("LandingPage", () => {
       </StreakPilotProvider>
     );
 
-    expect(
-      screen.getByText(/Never lose an achievement to a forgotten task/i)
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Get Started Free/i)).toBeInTheDocument();
-    expect(screen.getByText(/Try Interactive Demo/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /all 21 Builder Center badges/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Start tracking" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try the demo" })).toBeInTheDocument();
   });
 });

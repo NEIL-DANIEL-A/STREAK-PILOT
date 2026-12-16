@@ -52,14 +52,14 @@ export default function AuthPage() {
           email,
           password,
           name: name.trim() || email.split("@")[0],
-          callbackURL: `${window.location.origin}/onboarding`,
+          callbackURL: `${window.location.origin}/badges`,
         });
         if (error) {
           setErrorMsg(mapAuthError(error.code, error.message));
           return;
         }
         await refreshWorkspace();
-        router.push("/onboarding");
+        router.push("/badges");
       } else if (mode === "login") {
         const { error } = await backend.auth.signIn.email({ email, password });
         if (error) {

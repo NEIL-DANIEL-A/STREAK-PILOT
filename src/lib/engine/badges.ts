@@ -268,25 +268,25 @@ export interface CheckInAnswers {
   earned: Set<string>;
 }
 
-/** Turns check-in answers into what to store on one badge rule. */
-export function checkInPatch(
+/**
+ * What to store when the user states a streak length or running total.
+ * `doneNow` means the streak already includes today (or this week).
+ */
+export function progressPatch(
   rule: ChallengeRule,
-  answers: CheckInAnswers,
+  value: number,
+  doneNow: boolean,
   records: ActivityRecord[],
   now: Date = new Date()
-): Pick<ChallengeRule, "earnedAt" | "baseline" | "setupAt"> {
-  const stamp = now.toISOString();
-  const entered = Math.max(0, Math.floor(answers.counts[rule.requiredActivity] ?? 0));
-  const streak = rule.frequency === "daily" || rule.frequency === "weekly";
+): Pick<ChallengeRule, "earnedAt" | "baseline"> {
+  const entered = Math.max(0, Math.floor(value || 0));
   let count = 0;
   let asOf = DateTime.fromJSDate(now, { zone: "utc" });
 
-  if (streak) {
+  if (rule.frequency === "daily" || rule.frequency === "weekly") {
     count = entered;
     // A streak that stops at the previous period leaves the current one to do.
-    if (!answers.doneNow[rule.requiredActivity]) {
-      asOf = asOf.minus(rule.frequency === "daily" ? { days: 1 } : { weeks: 1 });
-    }
+    if (!doneNow) asOf = asOf.minus(rule.frequency === "daily" ? { days: 1 } : { weeks: 1 });
   } else if (rule.frequency !== "once") {
     // Totals include check-ins already stored here, so only add the difference.
     const stored = records.filter(
@@ -295,16 +295,38 @@ export function checkInPatch(
     count = Math.max(0, entered - stored);
   }
 
-  const has =
+  const reached = rule.frequency !== "once" && entered >= rule.targetValue;
+  return {
+    earnedAt: reached ? (rule.earnedAt ?? now.toISOString()) : (rule.earnedAt ?? null),
+    baseline: count > 0 ? { count, asOf: asOf.toFormat("yyyy-MM-dd") } : null,
+  };
+}
+
+/** Turns check-in answers into what to store on one badge rule. */
+export function checkInPatch(
+  rule: ChallengeRule,
+  answers: CheckInAnswers,
+  records: ActivityRecord[],
+  now: Date = new Date()
+): Pick<ChallengeRule, "earnedAt" | "baseline" | "setupAt"> {
+  const stamp = now.toISOString();
+  const value = answers.counts[rule.requiredActivity] ?? 0;
+  const { earnedAt, baseline } = progressPatch(
+    { ...rule, earnedAt: null },
+    value,
+    Boolean(answers.doneNow[rule.requiredActivity]),
+    records,
+    now
+  );
+  const ticked =
     answers.earned.has(rule.badgeId ?? "") ||
-    (rule.frequency !== "once" && entered >= rule.targetValue) ||
     // Anyone with a publishing streak has published a first article.
     (rule.badgeId === "first-article" && (answers.counts.publish_article ?? 0) > 0);
 
   return {
     setupAt: stamp,
-    earnedAt: has ? (rule.earnedAt ?? stamp) : null,
-    baseline: count > 0 ? { count, asOf: asOf.toFormat("yyyy-MM-dd") } : null,
+    earnedAt: ticked || earnedAt ? (rule.earnedAt ?? stamp) : null,
+    baseline,
   };
 }
 

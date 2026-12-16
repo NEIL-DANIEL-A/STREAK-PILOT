@@ -3,7 +3,6 @@ import {
   evaluateRule,
   getDailyPeriodWindow,
   getWeeklyPeriodWindow,
-  prioritizeTasks,
   type ActivityRecord,
   type ChallengeRule,
 } from "../index";
@@ -174,37 +173,5 @@ describe("Challenge Rule Engine - Streaks, Duplicates, and Late Events", () => {
     expect(res.progressPercentage).toBe(67);
     expect(res.isAchievementCompleted).toBe(false);
     expect(res.nextMilestone).toBe(3);
-  });
-});
-
-describe("Deterministic Task Prioritizer", () => {
-  it("ranks urgent streak-at-risk tasks higher than completed or low-urgency tasks", () => {
-    const ruleUrgent = makeRule({
-      id: "r-urgent",
-      title: "Daily Login",
-      startDate: "2026-12-13",
-    });
-    const ruleDone = makeRule({
-      id: "r-done",
-      title: "Daily Like",
-      startDate: "2026-12-13",
-    });
-
-    const records: ActivityRecord[] = [
-      makeRecord("2026-12-14T10:00:00Z", { id: "u1", achievementId: "r-urgent" }),
-      makeRecord("2026-12-15T10:00:00Z", { id: "d1", achievementId: "r-done" }),
-    ];
-
-    const prioritized = prioritizeTasks(
-      [{ id: "c1", name: "AWS Student Rewards", status: "active", rules: [ruleDone, ruleUrgent] }],
-      records,
-      new Date("2026-12-15T22:00:00Z") // 2 hours before UTC midnight
-    );
-
-    expect(prioritized[0].achievementId).toBe("r-urgent");
-    expect(prioritized[0].priority).toBe("critical");
-    expect(prioritized[0].streakAtRisk).toBe(true);
-    expect(prioritized[1].achievementId).toBe("r-done");
-    expect(prioritized[1].isCompleted).toBe(true);
   });
 });

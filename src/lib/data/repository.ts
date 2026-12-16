@@ -1,6 +1,7 @@
 "use client";
 
 import { getBackendClient } from "@/lib/amplify/client";
+import type { DemoDataset } from "./demo";
 import type { ActivityRecord, ChallengeRule, ChallengeWithRules } from "@/lib/engine";
 
 export interface UserProfile {
@@ -16,23 +17,29 @@ export async function fetchUserWorkspaceData(userId: string): Promise<{
   profile: UserProfile | null;
   challenges: ChallengeWithRules[];
   records: ActivityRecord[];
+  reminderPreferences: DemoDataset["reminderPreferences"] | null;
 }> {
   const backend = getBackendClient();
 
   const [
     { data: profileData },
-    { data: challengesData },
-    { data: achievementsData },
+    { data: challengesData, error: challengesError },
+    { data: achievementsData, error: achievementsError },
     { data: recordsData },
+    { data: prefsData },
   ] = await Promise.all([
     backend.from("profiles").select("*").eq("id", userId).maybeSingle(),
     backend.from("user_challenges").select("*").order("created_at", { ascending: false }),
     backend.from("achievements").select("*").order("created_at", { ascending: true }),
     backend.from("activity_records").select("*").order("completed_at", { ascending: false }),
+    backend.from("reminder_preferences").select("*").eq("user_id", userId).maybeSingle(),
   ]);
+  // An empty list after a failed read would look like a new user and start a second tracker.
+  if (challengesError || achievementsError) throw new Error("Could not load your badges");
 
   const achByChallenge = new Map<string, ChallengeRule[]>();
   for (const a of achievementsData ?? []) {
+    if (!a.rule_configuration?.badgeId) continue;
     const ch = (challengesData ?? []).find((c) => c.id === a.challenge_id);
     const list = achByChallenge.get(a.challenge_id) ?? [];
     list.push({
@@ -52,12 +59,28 @@ export async function fetchUserWorkspaceData(userId: string): Promise<{
     achByChallenge.set(a.challenge_id, list);
   }
 
-  const challenges: ChallengeWithRules[] = (challengesData ?? []).map((c) => ({
+  const challenges: ChallengeWithRules[] = (challengesData ?? [])
+    .filter((c) => achByChallenge.has(c.id))
+    .map((c) => ({
     id: c.id,
     name: c.custom_name,
     status: c.status,
     rules: achByChallenge.get(c.id) ?? [],
   }));
+
+  const prefs = prefsData
+    ? {
+        enabled: Boolean(prefsData.enabled),
+        timezone: prefsData.timezone || "UTC",
+        dailyMorningHour: prefsData.daily_preferences?.morningHour ?? 9,
+        dailyEveningHour: prefsData.daily_preferences?.eveningHour ?? 20,
+        emailEnabled: prefsData.daily_preferences?.emailEnabled ?? true,
+        quietHoursEnabled: prefsData.quiet_hours?.enabled ?? true,
+        quietStartHour: prefsData.quiet_hours?.startHour ?? 22,
+        quietEndHour: prefsData.quiet_hours?.endHour ?? 7,
+        advanceHours: prefsData.advance_reminder_settings?.advanceHours ?? 6,
+      }
+    : null;
 
   const records: ActivityRecord[] = (recordsData ?? []).map((r) => ({
     id: r.id,
@@ -73,5 +96,6 @@ export async function fetchUserWorkspaceData(userId: string): Promise<{
     profile: (profileData as UserProfile | null) ?? null,
     challenges,
     records,
+    reminderPreferences: prefs,
   };
 }
