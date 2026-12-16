@@ -22,9 +22,9 @@ Streaks run on UTC, as Builder Center's do.
 | Reminders (`/notifications`) | Evening email, push notifications, quiet hours |
 | Settings (`/settings`) | Theme, install, log out, delete account |
 
-## Badge rules are partly unconfirmed
+## Some badge rules are unconfirmed
 
-Requirements come from the [official FAQ](https://builder.aws.com/faq#badges), community guides and the badge icons, and each entry in [`src/lib/engine/badges.ts`](src/lib/engine/badges.ts) records which. Two badges (the single and double checkmark) have unknown requirements. Always confirm badges and rewards on Builder Center.
+Requirements come from the [official FAQ](https://builder.aws.com/faq#badges), the signed-in badge pages, community guides and the badge icons, and each entry in [`src/lib/engine/badges.ts`](src/lib/engine/badges.ts) records how sure it is. Always confirm badges and rewards on Builder Center.
 
 ## Status
 

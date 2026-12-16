@@ -5,9 +5,9 @@ import {
   BookOpen,
   CalendarCheck,
   Check,
-  CircleHelp,
   Heart,
   Lightbulb,
+  ListChecks,
   PenLine,
   Plus,
   Undo2,
@@ -52,16 +52,22 @@ export const BADGE_GROUPS: BadgeGroup[] = [
     counter: { activity: "read_article", unit: "articles" },
   },
   {
-    title: "Weekly wish votes",
-    icon: Vote,
-    badgeIds: ["wish-vote-4"],
-    counter: { activity: "wish_vote", unit: "weeks" },
-  },
-  {
     title: "Publishing",
     icon: PenLine,
     badgeIds: ["publish-4", "first-article"],
     counter: { activity: "publish_article", unit: "weeks" },
+  },
+  {
+    title: "Polls",
+    icon: ListChecks,
+    badgeIds: ["check-single", "check-double"],
+    counter: { activity: "poll_vote", unit: "weeks" },
+  },
+  {
+    title: "Weekly wish votes",
+    icon: Vote,
+    badgeIds: ["wish-vote-4"],
+    counter: { activity: "wish_vote", unit: "weeks" },
   },
   {
     title: "Your wishes",
@@ -74,7 +80,6 @@ export const BADGE_GROUPS: BadgeGroup[] = [
     icon: UserRound,
     badgeIds: ["hello-world", "photo-finisher", "discussion-debut", "mobile-app"],
   },
-  { title: "Not identified yet", icon: CircleHelp, badgeIds: ["check-single", "check-double"] },
 ];
 
 export function BadgeGroupCard({
@@ -124,6 +129,14 @@ export function BadgeGroupCard({
       : "Done this week";
   const undoLabel = main?.frequency === "daily" ? "Undo today" : "Undo this week";
   const Icon = group.icon;
+  // Few badges, or no number box above them: lay each tile out sideways.
+  const wide = members.length <= 2 || !group.counter;
+  const columns =
+    members.length === 1
+      ? "grid-cols-1"
+      : wide
+        ? "grid-cols-2"
+        : "grid-cols-2 sm:grid-cols-4";
 
   return (
     <section aria-label={group.title} className="surface-card rounded-3xl p-5 flex flex-col gap-4">
@@ -172,7 +185,7 @@ export function BadgeGroupCard({
         </form>
       )}
 
-      <ul className="mt-auto grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <ul className={`flex-1 grid gap-2 ${columns}`}>
         {members.map((rule) => {
           const info = getBadge(rule.badgeId)!;
           const status = evaluateRule(rule, records);
@@ -193,7 +206,9 @@ export function BadgeGroupCard({
                     })
                   )
                 }
-                className={`w-full !opacity-100 flex flex-col items-center gap-2 rounded-2xl px-2 py-3 text-center elevated-card ${
+                className={`w-full !opacity-100 flex items-center justify-center rounded-2xl px-2 py-3 elevated-card ${
+                  wide ? "gap-3 text-left" : "flex-col gap-2 text-center"
+                } ${
                   earned ? "!border-[var(--success)]" : ""
                 }`}
               >
@@ -210,7 +225,7 @@ export function BadgeGroupCard({
                     </span>
                   )}
                 </Ring>
-                <span className="text-[11px] leading-tight font-medium">{info.name}</span>
+                <span className={`leading-tight font-medium ${wide ? "text-xs" : "text-[11px]"}`}>{info.name}</span>
               </button>
             </li>
           );
