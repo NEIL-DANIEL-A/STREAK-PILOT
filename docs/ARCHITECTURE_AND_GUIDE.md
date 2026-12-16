@@ -35,13 +35,13 @@ To change a badge, edit `badges.ts`, set its `confidence` honestly, and add it t
 
 ## Reminders
 
-**Web Push** ([`scheduler.ts`](../src/lib/reminders/scheduler.ts)): sent before a reset, or at the hour the user picks, never in quiet hours. The test button reaches only the device it is pressed on. If the reset falls inside quiet hours, a last call goes out before they start. Idempotency keys stop repeats, and expired subscriptions are deleted.
+**Web Push** ([`scheduler.ts`](../src/lib/reminders/scheduler.ts)): sent before a reset, or once at each time the user adds. Automatic reminders pause from 10 PM to 7 AM. The test button reaches only the device it is pressed on. If the reset falls inside that pause, the last call goes out before it starts. Idempotency keys stop repeats, and expired subscriptions are deleted.
 
 **Evening email** ([`email.ts`](../src/lib/reminders/email.ts)): at most one a day, only when all of these hold:
 
 - the user has not opened the app since the UTC day began (`profiles.last_seen_at`);
 - a daily task is unticked, or a weekly one on its last day;
-- it is past the chosen evening hour (default 8 PM), or earlier if the reset or quiet hours come first;
+- it is past the chosen evening hour (default 8 PM), or earlier if the reset comes first;
 - the user has not turned the email off.
 
 The address comes from the sign-up account, not from the editable profile, and only verified addresses get mail. Sign-up requires email verification, which Amplify sends itself.
@@ -57,7 +57,7 @@ Migrations are in [`migrations/`](../migrations). Run them in order and never ed
 | `user_challenges` | The user's badge tracker |
 | `achievements` | One row per badge; settings in `rule_configuration` |
 | `activity_records` | Check-ins |
-| `reminder_preferences` | Push, email and quiet-hour settings |
+| `reminder_preferences` | Push and email settings |
 | `push_subscriptions` | Devices |
 | `notification_logs` | What was sent |
 

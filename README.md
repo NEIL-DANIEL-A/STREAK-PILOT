@@ -19,7 +19,7 @@ Streaks run on UTC, as Builder Center's do.
 |---|---|
 | Today (`/dashboard`) | One-tap checklist, reset notices, progress to the 7, 14 and 21 badge rewards |
 | Badges (`/badges`) | First-time check-in; a number box, quick add and earned marker for every badge |
-| Reminders (`/notifications`) | Evening email, push notifications, quiet hours |
+| Reminders (`/notifications`) | Evening email, push reminder times |
 | Settings (`/settings`) | Theme, install, log out, delete account |
 
 ## Some badge rules are unconfirmed

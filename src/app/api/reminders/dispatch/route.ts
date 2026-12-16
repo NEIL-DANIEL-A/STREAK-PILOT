@@ -5,6 +5,9 @@ import { computePendingReminders } from "@/lib/reminders/scheduler";
 import { sendWebPushNotification } from "@/lib/reminders/webpush";
 import type { ActivityRecord, ChallengeRule } from "@/lib/engine";
 
+/** Automatic push reminders pause overnight. */
+const NIGHT = { enabled: true, startHour: 22, endHour: 7 };
+
 /**
  * Scheduled Reminder Dispatch Endpoint
  * Triggered by Amazon EventBridge Scheduler -> AWS Lambda worker (or cron).
@@ -87,11 +90,6 @@ export async function POST(request: NextRequest) {
       const advanceHours =
         (pref.advance_reminder_settings as { advanceHours?: number })?.advanceHours ?? 6;
 
-      const quietHours = (pref.quiet_hours as { enabled: boolean; startHour: number; endHour: number }) ?? {
-        enabled: true,
-        startHour: 22,
-        endHour: 7,
-      };
       // Evening email to the sign-up address, independent of push.
       if (pref.daily_preferences?.emailEnabled ?? true) {
         const { data: profile, error: profileError } = await admin
@@ -107,7 +105,8 @@ export async function POST(request: NextRequest) {
                 lastSeenAt: profile.last_seen_at,
                 timezone: pref.timezone || "UTC",
                 eveningHour: pref.daily_preferences?.eveningHour ?? 20,
-                quietHours,
+                // The user picks the hour, so no night guard applies.
+                quietHours: { ...NIGHT, enabled: false },
                 rules,
                 records: mappedRecords,
               });
@@ -149,9 +148,9 @@ export async function POST(request: NextRequest) {
           userId,
           enabled: Boolean(pref.enabled),
           timezone: pref.timezone || "UTC",
-          quietHours,
+          quietHours: NIGHT,
           advanceHours,
-          pushHour: pref.daily_preferences?.pushHour ?? null,
+          pushHours: pref.daily_preferences?.pushHours ?? [],
         },
         rules,
         mappedRecords,
