@@ -23,7 +23,7 @@ export const REWARD_TIERS = [
 export type BadgeConfidence = "official" | "community" | "inferred" | "unknown";
 
 export const CONFIDENCE_LABEL: Record<BadgeConfidence, string> = {
-  official: "In official FAQ",
+  official: "Confirmed by AWS",
   community: "From community guides",
   inferred: "Read from badge icon",
   unknown: "Requirement unknown",
@@ -92,8 +92,9 @@ export const BADGES: BadgeDefinition[] = [
   like(45, "inferred"),
   like(90, "community"),
   badge("mobile-app", "Mobile App", "Get the Builder Center mobile app and sign in.", "Sign in on the mobile app", "mobile_app", "ONE_TIME", 1, "inferred"),
-  badge("check-single", "Single Checkmark", "Requirement not confirmed. Open this badge on your profile to see it.", "Complete the single-checkmark badge", "check_single", "ONE_TIME", 1, "unknown"),
-  badge("check-double", "Double Checkmark", "Requirement not confirmed. Open this badge on your profile to see it.", "Complete the double-checkmark badge", "check_double", "ONE_TIME", 1, "unknown"),
+  // These two keep their first ids, which saved trackers refer to.
+  badge("check-single", "Poll Participant", "Vote in a featured poll on Builder Center.", "Vote in a featured poll", "poll_vote", "ONE_TIME", 1, "official"),
+  badge("check-double", "Poll Regular", "Vote in a featured poll at least once a week for 4 weeks in a row.", "Vote in a featured poll", "poll_vote", "CONSECUTIVE_WEEKLY", 4, "official"),
 ];
 
 const BADGE_BY_ID = new Map(BADGES.map((b) => [b.id, b]));
@@ -321,8 +322,10 @@ export function checkInPatch(
   );
   const ticked =
     answers.earned.has(rule.badgeId ?? "") ||
-    // Anyone with a publishing streak has published a first article.
-    (rule.badgeId === "first-article" && (answers.counts.publish_article ?? 0) > 0);
+    // Anyone with a publishing streak has published a first article, and a poll
+    // streak means they have voted in a poll.
+    (rule.badgeId === "first-article" && (answers.counts.publish_article ?? 0) > 0) ||
+    (rule.badgeId === "check-single" && (answers.counts.poll_vote ?? 0) > 0);
 
   return {
     setupAt: stamp,

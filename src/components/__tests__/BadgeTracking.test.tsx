@@ -46,10 +46,10 @@ describe("Badge tracking", () => {
 
   it("undoes the last edit on Badges", async () => {
     show(<BadgesPage />);
-    const badge = await screen.findByRole("button", { name: /Single Checkmark/ });
+    const badge = await screen.findByRole("button", { name: /Poll Participant/ });
     fireEvent.click(badge);
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
-    await screen.findByRole("button", { name: /Single Checkmark/, pressed: false });
+    await screen.findByRole("button", { name: /Poll Participant/, pressed: false });
   });
 
   it("saves a typed streak and toggles a one-off badge", async () => {
@@ -60,7 +60,7 @@ describe("Badge tracking", () => {
     const tier45 = await screen.findByRole("button", { name: /45-Day Visit Streak/ });
     await waitFor(() => expect(tier45).toHaveAttribute("aria-pressed", "true"));
 
-    const unknown = screen.getByRole("button", { name: /Single Checkmark/ });
+    const unknown = screen.getByRole("button", { name: /Poll Participant/ });
     fireEvent.click(unknown);
     await waitFor(() => expect(unknown).toHaveAttribute("aria-pressed", "true"));
   });

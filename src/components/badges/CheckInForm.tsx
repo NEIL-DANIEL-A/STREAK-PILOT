@@ -18,6 +18,7 @@ const QUESTIONS = [
   { activity: "wish_vote", label: "Wish vote streak", unit: "weeks", period: "this week" },
   { activity: "publish_article", label: "Publishing streak", unit: "weeks", period: "this week" },
   { activity: "read_article", label: "Articles read", unit: "articles", period: null },
+  { activity: "poll_vote", label: "Poll vote streak", unit: "weeks", period: "this week" },
   { activity: "wish_vote_received", label: "Votes on your wishes", unit: "votes", period: null },
 ];
 
