@@ -125,9 +125,9 @@ export async function POST(request: NextRequest) {
           if (!claimError) {
             // The address comes from the sign-up account, never from editable profile data.
             const { data } = await createAuthAdminClient().getUser({ id: userId });
-            const res = data.user?.email
+            const res = data.user?.email && data.user.emailVerified
               ? await sendReminderEmail(data.user.email, tasks, appUrl)
-              : { success: false, error: "No email on the account" };
+              : { success: false, error: "No verified email on the account" };
             if (res.success) totalEmailed += 1;
             else totalEmailFailed += 1;
             await admin

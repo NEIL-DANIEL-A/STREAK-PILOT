@@ -1,5 +1,5 @@
-import { SendEmailCommand, SESv2Client } from "@aws-sdk/client-sesv2";
 import { DateTime } from "luxon";
+import nodemailer from "nodemailer";
 import {
   activeTierRules,
   evaluateRule,
@@ -63,13 +63,18 @@ export function eveningEmailTasks(input: EveningEmailInput): string[] | null {
   return tasks.length > 0 ? tasks : null;
 }
 
+/** Sends through Gmail's SMTP server, signed in with an app password. */
 export async function sendReminderEmail(
   to: string,
   tasks: string[],
   appUrl: string
 ): Promise<{ success: boolean; error?: string }> {
-  const from = process.env.REMINDER_EMAIL_FROM;
-  if (!from) return { success: false, error: "REMINDER_EMAIL_FROM is not configured." };
+  const user = process.env.GMAIL_USER;
+  // Google shows app passwords in groups of four; the spaces are not part of it.
+  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, "");
+  if (!user || !pass) {
+    return { success: false, error: "GMAIL_USER and GMAIL_APP_PASSWORD are not configured." };
+  }
 
   const text = [
     "You have not checked in today. Still to do on Builder Center:",
@@ -83,18 +88,21 @@ export async function sendReminderEmail(
   ].join("\n");
 
   try {
-    await new SESv2Client({}).send(
-      new SendEmailCommand({
-        FromEmailAddress: from,
-        Destination: { ToAddresses: [to] },
-        Content: {
-          Simple: {
-            Subject: { Data: "Your Builder Center streak resets soon" },
-            Body: { Text: { Data: text } },
-          },
-        },
+    await nodemailer
+      .createTransport({
+        host: "smtp.gmail.com",
+        port: 465,
+        secure: true,
+        auth: { user, pass },
+        connectionTimeout: 10_000,
+        socketTimeout: 15_000,
       })
-    );
+      .sendMail({
+        from: { name: "StreakPilot", address: user },
+        to,
+        subject: "Your Builder Center streak resets soon",
+        text,
+      });
     return { success: true };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : "Email failed" };

@@ -10,7 +10,7 @@ flowchart LR
   Scheduler["EventBridge Scheduler"] --> Lambda["Lambda worker"] --> Dispatch["/api/reminders/dispatch"]
   Dispatch --> Data
   Dispatch --> Push["Web Push"] --> Browser
-  Dispatch --> SES["Amazon SES email"]
+  Dispatch --> Mail["Gmail SMTP email"]
 ```
 
 [`StreakPilotProvider`](../src/components/providers/StreakPilotProvider.tsx) has two modes. Signed in, it reads and writes through the Data API. In demo mode it uses [`demo.ts`](../src/lib/data/demo.ts) and keeps everything in memory.
@@ -44,7 +44,7 @@ To change a badge, edit `badges.ts`, set its `confidence` honestly, and add it t
 - it is past the chosen evening hour (default 8 PM), or earlier if the reset or quiet hours come first;
 - the user has not turned the email off.
 
-The address comes from the sign-up account, not from the editable profile. The app does not verify sign-up addresses yet; add that before opening it to the public.
+The address comes from the sign-up account, not from the editable profile, and only verified addresses get mail. Sign-up requires email verification, which Amplify sends itself.
 
 ## Database
 
@@ -71,7 +71,8 @@ User tables enforce Row-Level Security on `auth.uid()`. The dispatcher uses a `s
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Public | Built into the app, so changing it needs a redeploy |
 | `VAPID_PRIVATE_KEY` | Secret | |
 | `VAPID_SUBJECT` | Server | A `mailto:` contact |
-| `REMINDER_EMAIL_FROM` | Server | A sender verified in SES |
+| `GMAIL_USER` | Server | The sending Gmail address |
+| `GMAIL_APP_PASSWORD` | Secret | A Google app password, not the account password |
 | `REMINDER_WORKER_SECRET` | Secret | Shared with the Lambda worker |
 | `STREAKPILOT_URL` | Server, Lambda | Public address, used by the worker and in email links |
 
@@ -82,10 +83,9 @@ These steps create AWS resources that can cost money. They have not all been run
 1. Deploy: `aws amplifygen3 deploy` (preview), then `aws amplifygen3 deploy -e production`.
 2. Check the migrations applied: `aws amplifygen3 migration list -e <env>`.
 3. Set variables, for example `aws amplifygen3 var set VAPID_PRIVATE_KEY --secret -e <env>`, then redeploy.
-4. In Amazon SES, verify the sender. A new account can only send to verified addresses until AWS grants production access.
-5. Give the server's role permission for `ses:SendEmail`.
-6. Deploy [`aws/lambda/reminder-worker.ts`](../aws/lambda/reminder-worker.ts) (Node.js 22+) with `STREAKPILOT_URL` and `REMINDER_WORKER_SECRET`, and schedule it with EventBridge every 15 minutes.
-7. Open `/api/health` and confirm `backendConfigured` and `vapidConfigured` are `true`. It does not check email.
+4. Create a Gmail account for the app, turn on 2-Step Verification, create an app password, and set `GMAIL_USER` and `GMAIL_APP_PASSWORD`. Gmail limits daily sending, so move to a mail service with your own domain if the app grows.
+5. Deploy [`aws/lambda/reminder-worker.ts`](../aws/lambda/reminder-worker.ts) (Node.js 22+) with `STREAKPILOT_URL` and `REMINDER_WORKER_SECRET`, and schedule it with EventBridge every 15 minutes.
+6. Open `/api/health` and confirm `backendConfigured` and `vapidConfigured` are `true`. It does not check email.
 
 ## Code layout
 

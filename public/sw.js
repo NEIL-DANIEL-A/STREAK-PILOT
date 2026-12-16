@@ -1,4 +1,4 @@
-const CACHE_NAME = "streakpilot-shell-v1";
+const CACHE_NAME = "streakpilot-shell-v2";
 const APP_SHELL_URLS = ["/", "/manifest.webmanifest", "/icons/icon-192.svg"];
 
 self.addEventListener("install", (event) => {
@@ -27,32 +27,30 @@ self.addEventListener("message", (event) => {
   }
 });
 
-// Safe caching: never cache API or auth responses as live task data
+// Only build assets and icons are served from the cache: their names change with
+// their content. Pages and their data always come from the network, otherwise an
+// installed app keeps showing the previous release.
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  if (
-    url.pathname.startsWith("/api/") ||
-    url.pathname.startsWith("/auth") ||
-    url.pathname.startsWith("/rest")
-  ) {
-    return;
-  }
+  if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => caches.match("/") || Response.error())
+      fetch(request).catch(async () => (await caches.match("/")) || Response.error())
     );
     return;
   }
+
+  if (!url.pathname.startsWith("/_next/static/") && !url.pathname.startsWith("/icons/")) return;
 
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((response) => {
-        if (response.ok && url.origin === self.location.origin) {
+        if (response.ok) {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
         }

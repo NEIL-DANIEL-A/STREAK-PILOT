@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, Zap } from "lucide-react";
 import { getBackendClient, isBackendConfigured } from "@/lib/amplify/client";
 import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
@@ -15,6 +15,8 @@ function mapAuthError(code?: string, message?: string): string {
       return "Invalid email or password. Please check your credentials.";
     case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
       return "An account with this email already exists. Try signing in instead.";
+    case "EMAIL_NOT_VERIFIED":
+      return "Confirm your email first. Open the link we sent you, then sign in.";
     case "PASSWORD_TOO_SHORT":
       return "Password must be at least 8 characters long.";
     default:
@@ -25,10 +27,12 @@ function mapAuthError(code?: string, message?: string): string {
   }
 }
 
-export default function AuthPage() {
+function AuthForm() {
   const router = useRouter();
   const { enterDemoMode, refreshWorkspace } = useStreakPilot();
-  const [mode, setMode] = useState<AuthMode>("login");
+  const [mode, setMode] = useState<AuthMode>(
+    useSearchParams().get("mode") === "signup" ? "signup" : "login"
+  );
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,7 +40,28 @@ export default function AuthPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
+  // Set while we wait for the sign-up address to be confirmed.
+  const [unverified, setUnverified] = useState(false);
+
   const backendReady = isBackendConfigured();
+
+  const resend = async () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    const { error } = await getBackendClient().auth.resendVerificationEmail({
+      email,
+      callbackURL: `${window.location.origin}/badges`,
+    });
+    if (error) setErrorMsg(mapAuthError(error.code, error.message));
+    else setInfoMsg("Sent. Only one email a minute goes out, so check the newest one and your spam folder.");
+  };
+
+  const switchMode = (next: AuthMode) => {
+    setMode(next);
+    setUnverified(false);
+    setErrorMsg(null);
+    setInfoMsg(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,11 +83,15 @@ export default function AuthPage() {
           setErrorMsg(mapAuthError(error.code, error.message));
           return;
         }
-        await refreshWorkspace();
-        router.push("/badges");
+        // No session until the address is confirmed.
+        setPassword("");
+        setMode("login");
+        setUnverified(true);
+        setInfoMsg(`Check your email. Open the link we sent to ${email}, then sign in.`);
       } else if (mode === "login") {
         const { error } = await backend.auth.signIn.email({ email, password });
         if (error) {
+          setUnverified(error.code === "EMAIL_NOT_VERIFIED");
           setErrorMsg(mapAuthError(error.code, error.message));
           return;
         }
@@ -103,7 +132,7 @@ export default function AuthPage() {
           </div>
         </div>
 
-        <div className="surface-card rounded-2xl p-6 sm:p-8 space-y-6">
+        <div className="surface-card rounded-3xl p-6 sm:p-8 space-y-6">
           <div>
             <h1 className="text-2xl font-bold">
               {mode === "login"
@@ -114,15 +143,15 @@ export default function AuthPage() {
             </h1>
             <p className="text-sm text-[var(--text-secondary)] mt-1">
               {mode === "login"
-                ? "Sign in to sync your challenges and streaks across devices."
+                ? "Sign in to keep your streaks on every device."
                 : mode === "signup"
-                  ? "Start tracking recurring achievements with smart reminders."
+                  ? "We will email you a link to confirm your address."
                   : "Enter your email to receive a password reset link."}
             </p>
           </div>
 
           {!backendReady && (
-            <div className="rounded-xl p-3.5 bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 space-y-1">
+            <div className="rounded-xl p-3.5 bg-amber-500/10 border border-amber-500/30 text-xs text-[var(--warning)] space-y-1">
               <p className="font-semibold">Local Amplify Gen 3 Backend Not Connected</p>
               <p>
                 Set <code>AMPLIFY_BACKEND_URL</code> and{" "}
@@ -134,17 +163,23 @@ export default function AuthPage() {
           )}
 
           {errorMsg && (
-            <div className="rounded-xl p-3.5 bg-red-500/10 border border-red-500/30 flex items-start gap-2.5 text-sm text-red-300">
+            <div className="rounded-xl p-3.5 bg-red-500/10 border border-red-500/30 flex items-start gap-2.5 text-sm text-[var(--danger)]">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {infoMsg && (
-            <div className="rounded-xl p-3.5 bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-2.5 text-sm text-emerald-300">
+            <div className="rounded-xl p-3.5 bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-2.5 text-sm text-[var(--success)]">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{infoMsg}</span>
             </div>
+          )}
+
+          {unverified && (
+            <button type="button" onClick={resend} className="btn-glass w-full py-2.5 rounded-xl text-sm">
+              Send the verification email again
+            </button>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -159,7 +194,7 @@ export default function AuthPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Alex Rivera"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-sm focus:outline-none focus:border-[var(--accent)]"
+                  className="field w-full !px-3.5 !py-2.5 !rounded-xl text-sm"
                 />
               </div>
             )}
@@ -174,7 +209,7 @@ export default function AuthPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-sm focus:outline-none focus:border-[var(--accent)]"
+                className="field w-full !px-3.5 !py-2.5 !rounded-xl text-sm"
               />
             </div>
 
@@ -190,7 +225,7 @@ export default function AuthPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 8 characters"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] text-sm focus:outline-none focus:border-[var(--accent)]"
+                  className="field w-full !px-3.5 !py-2.5 !rounded-xl text-sm"
                 />
               </div>
             )}
@@ -198,7 +233,7 @@ export default function AuthPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 rounded-xl font-semibold text-sm bg-[var(--accent)] text-slate-950 hover:bg-[var(--accent-hover)] transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+              className="btn-primary w-full py-2.5 rounded-xl text-sm flex items-center justify-center gap-2"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               {mode === "login"
@@ -213,13 +248,13 @@ export default function AuthPage() {
             {mode === "login" ? (
               <>
                 <button
-                  onClick={() => setMode("signup")}
+                  onClick={() => switchMode("signup")}
                   className="hover:text-[var(--accent)]"
                 >
                   Need an account? Sign up
                 </button>
                 <button
-                  onClick={() => setMode("forgot")}
+                  onClick={() => switchMode("forgot")}
                   className="hover:text-[var(--accent)]"
                 >
                   Forgot password?
@@ -227,7 +262,7 @@ export default function AuthPage() {
               </>
             ) : (
               <button
-                onClick={() => setMode("login")}
+                onClick={() => switchMode("login")}
                 className="hover:text-[var(--accent)]"
               >
                 Already have an account? Sign in
@@ -242,13 +277,21 @@ export default function AuthPage() {
                 enterDemoMode();
                 router.push("/dashboard");
               }}
-              className="w-full py-2.5 rounded-xl text-xs font-semibold elevated-card hover:border-[var(--accent)] transition-colors"
+              className="btn-glass w-full py-2.5 rounded-xl text-xs"
             >
-              Launch Interactive Demo (Fictional Sample Data)
+              Try the demo with sample data
             </button>
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+export default function AuthPage() {
+  return (
+    <Suspense>
+      <AuthForm />
+    </Suspense>
   );
 }

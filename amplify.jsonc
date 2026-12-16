@@ -10,6 +10,7 @@
       "appName": "StreakPilot",
       "emailAndPassword": {
         "enabled": true,
+        "requireEmailVerification": true,
         "minPasswordLength": 8,
         "maxPasswordLength": 128
       }

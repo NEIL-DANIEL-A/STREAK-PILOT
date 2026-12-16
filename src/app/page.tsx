@@ -31,8 +31,8 @@ export default function LandingPage() {
       </header>
 
       <main className="flex-1 flex flex-col justify-center gap-10 py-10">
-        <div className="space-y-5 text-center">
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">
+        <div className="surface-card rounded-[2rem] px-6 py-12 space-y-5 text-center">
+          <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-balance">
             Earn all 21 Builder Center badges.
           </h1>
           <p className="text-[var(--text-secondary)]">
@@ -47,7 +47,7 @@ export default function LandingPage() {
                 enterDemoMode();
                 router.push("/dashboard");
               }}
-              className="surface-card px-6 py-3 rounded-xl font-semibold"
+              className="surface-card px-6 py-3 rounded-xl font-semibold hover:border-[var(--accent)]"
             >
               Try the demo
             </button>
@@ -57,7 +57,9 @@ export default function LandingPage() {
         <ol className="grid sm:grid-cols-3 gap-3">
           {STEPS.map(({ icon: Icon, title, text }) => (
             <li key={title} className="surface-card rounded-2xl p-5 space-y-2">
-              <Icon className="w-5 h-5 text-[var(--accent)]" />
+              <span className="btn-primary grid w-9 h-9 place-items-center rounded-xl">
+                <Icon className="w-4 h-4" />
+              </span>
               <h2 className="font-semibold text-sm">{title}</h2>
               <p className="text-xs text-[var(--text-secondary)]">{text}</p>
             </li>

@@ -26,7 +26,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-current={pathname === href ? "page" : undefined}
         className={`${className} rounded-xl font-medium ${
           pathname === href
-            ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+            ? "bg-[var(--accent-soft)] text-[var(--accent)] shadow-[inset_0_1px_0_var(--glass-sheen)]"
             : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         }`}
       >
@@ -37,9 +37,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen md:pl-60">
-      <aside className="hidden md:flex fixed inset-y-3 left-3 w-54 flex-col overflow-hidden surface-card rounded-2xl p-3 z-20">
+      <aside className="hidden md:flex fixed inset-y-3 left-3 w-54 flex-col overflow-hidden surface-card rounded-3xl p-3 z-20">
         <Link href="/" className="flex items-center gap-2 px-2 py-2 mb-3 font-semibold">
-          <Zap className="w-5 h-5 text-[var(--accent)]" />
+          <span className="btn-primary grid w-8 h-8 place-items-center rounded-xl">
+            <Zap className="w-4 h-4" />
+          </span>
           StreakPilot
         </Link>
         <nav aria-label="Main" className="space-y-1">
@@ -49,7 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <nav
         aria-label="Main mobile"
-        className="md:hidden fixed bottom-2 inset-x-2 grid grid-cols-4 surface-card tab-bar rounded-2xl p-1.5 z-20"
+        className="md:hidden fixed bottom-2 inset-x-2 grid grid-cols-4 surface-card tab-bar rounded-3xl p-1.5 z-20"
       >
         {links("flex flex-col items-center gap-1 py-1.5 text-[11px]")}
       </nav>

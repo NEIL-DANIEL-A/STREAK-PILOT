@@ -31,7 +31,7 @@ Sends a live VAPID Web Push test notification to every subscription registered t
   - `404 Not Found`: No active push subscriptions registered for the user
 
 ### `POST /api/reminders/dispatch`
-Called by the scheduled Lambda worker (`aws/lambda/reminder-worker.ts`). For each user it sends at most one evening email a day through Amazon SES, then any due Web Push reminders. See [reminders](./ARCHITECTURE_AND_GUIDE.md#reminders).
+Called by the scheduled Lambda worker (`aws/lambda/reminder-worker.ts`). For each user it sends at most one evening email a day through Gmail SMTP, then any due Web Push reminders. See [reminders](./ARCHITECTURE_AND_GUIDE.md#reminders).
 
 - **Auth:** Required `Authorization: Bearer <REMINDER_WORKER_SECRET>`
 - **Responses:**

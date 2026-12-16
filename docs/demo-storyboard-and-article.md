@@ -48,7 +48,7 @@ The streak logic is plain TypeScript with no React or database in it. Instead of
 
 ### Reminders
 
-A scheduled Lambda function calls a protected endpoint every 15 minutes. It sends Web Push notifications before a reset and stays quiet during your quiet hours. If you have not opened the app at all that day, it sends one email through Amazon SES in the evening. It takes the address from your sign-in account, records each send so the same reminder cannot go twice, and includes a link to turn the email off.
+A scheduled Lambda function calls a protected endpoint every 15 minutes. It sends Web Push notifications before a reset and stays quiet during your quiet hours. If you have not opened the app at all that day, it sends one email through Gmail SMTP in the evening. It takes the address from your sign-in account, records each send so the same reminder cannot go twice, and includes a link to turn the email off.
 
 ### What I learned
 

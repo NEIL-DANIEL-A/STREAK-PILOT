@@ -31,6 +31,10 @@ function TodayContent() {
     .toLocal()
     .toFormat("h:mm a");
 
+  const doneCount = tasks.filter((r) => evaluateRule(r, records).isCompletedForCurrentPeriod).length;
+  const percent = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 100;
+  const ready = rules.length > 0 && !needsCheckIn(rules);
+
   const tick = async (id: string, label: string) => {
     setBusy(id);
     const res = await completeActivity(id);
@@ -40,23 +44,37 @@ function TodayContent() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
+      <header className="surface-card rounded-3xl p-5 flex items-center gap-4">
+        {ready && (
+          <div
+            role="img"
+            aria-label={`${doneCount} of ${tasks.length} done`}
+            className="grid w-20 h-20 shrink-0 place-items-center rounded-full"
+            style={{
+              background: `conic-gradient(var(--accent) ${percent}%, var(--border-strong) 0)`,
+            }}
+          >
+            <span className="grid w-16 h-16 place-items-center rounded-full bg-[var(--bg-primary)] text-lg font-bold">
+              {doneCount}/{tasks.length}
+            </span>
+          </div>
+        )}
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold">Today</h1>
           <p className="text-sm text-[var(--text-secondary)]">Resets at {resets} your time.</p>
+          <a
+            href={new URL(BADGE_SOURCE_URL).origin}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-1 inline-flex items-center gap-1 text-sm text-[var(--accent)] hover:underline"
+          >
+            Open Builder Center <ExternalLink className="w-3.5 h-3.5" />
+          </a>
         </div>
-        <a
-          href={new URL(BADGE_SOURCE_URL).origin}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 text-sm text-[var(--accent)] hover:underline"
-        >
-          Open Builder Center <ExternalLink className="w-3.5 h-3.5" />
-        </a>
-      </div>
+      </header>
 
       {rules.length === 0 || needsCheckIn(rules) ? (
-        <div className="surface-card rounded-2xl p-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="surface-card rounded-3xl p-6 flex flex-wrap items-center justify-between gap-3">
           <span className="text-sm">First, tell us where you are on your badges.</span>
           <Link href="/badges" className="btn-primary px-4 py-2 rounded-xl text-sm">
             Do the badge check-in
@@ -66,9 +84,9 @@ function TodayContent() {
         <>
           <StreakResetNotice />
 
-          <ul className="surface-card rounded-2xl divide-y divide-[var(--border-subtle)]">
+          <ul className="space-y-2">
             {tasks.length === 0 && (
-              <li className="p-5 text-sm">Every daily and weekly badge is earned.</li>
+              <li className="surface-card rounded-2xl p-5 text-sm">Every daily and weekly badge is earned.</li>
             )}
             {tasks.map((rule) => {
               const info = getBadge(rule.badgeId);
@@ -76,7 +94,10 @@ function TodayContent() {
               const ev = evaluateRule(rule, records);
               const done = ev.isCompletedForCurrentPeriod;
               return (
-                <li key={rule.id} className="flex items-center gap-3 p-4">
+                <li
+                  key={rule.id}
+                  className={`surface-card rounded-2xl flex items-center gap-3 p-4 ${done ? "opacity-60" : ""}`}
+                >
                   <button
                     onClick={() => tick(rule.id, label)}
                     disabled={done || busy === rule.id}

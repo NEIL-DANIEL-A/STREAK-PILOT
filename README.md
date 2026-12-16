@@ -35,7 +35,7 @@ Requirements come from the [official FAQ](https://builder.aws.com/faq#badges), c
 | Tracking, demo mode, tests | Working locally |
 | Signed-in saving of the check-in | Not yet tested against a deployed backend |
 | Web Push on the live site | Needs VAPID keys set and a redeploy |
-| Evening email | Written and unit tested; needs Amazon SES, migrations and a schedule |
+| Evening email | Written and unit tested; needs a Gmail app password and a schedule |
 
 ## Local development
 
