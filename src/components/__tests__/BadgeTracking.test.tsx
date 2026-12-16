@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import BadgesPage from "@/app/badges/page";
 import DashboardPage from "@/app/dashboard/page";
 import { StreakPilotProvider } from "@/components/providers/StreakPilotProvider";
@@ -44,24 +44,23 @@ describe("Badge tracking", () => {
     ).toBeInTheDocument();
   });
 
-  it("undoes the last edit on Badges", async () => {
+  const openEditor = async () =>
+    fireEvent.click(await screen.findByRole("button", { name: "Update everything at once" }));
+
+  it("cannot be edited from the badge cards", async () => {
     show(<BadgesPage />);
-    const badge = await screen.findByRole("button", { name: /Poll Participant/ });
-    fireEvent.click(badge);
-    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
-    await screen.findByRole("button", { name: /Poll Participant/, pressed: false });
+    const card = await screen.findByRole("region", { name: "Visit streak" });
+    expect(card.querySelector("input, button")).toBeNull();
   });
 
-  it("saves a typed streak and toggles a one-off badge", async () => {
+  it("saves changes made in the editor, and can undo them", async () => {
     show(<BadgesPage />);
-    const input = await screen.findByLabelText("Visit streak: current days");
-    fireEvent.change(input, { target: { value: "50" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    const tier45 = await screen.findByRole("button", { name: /45-Day Visit Streak/ });
-    await waitFor(() => expect(tier45).toHaveAttribute("aria-pressed", "true"));
+    await openEditor();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Poll Participant/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await screen.findByRole("listitem", { name: "Poll Participant: earned" });
 
-    const unknown = screen.getByRole("button", { name: /Poll Participant/ });
-    fireEvent.click(unknown);
-    await waitFor(() => expect(unknown).toHaveAttribute("aria-pressed", "true"));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await screen.findByRole("listitem", { name: "Poll Participant: not earned" });
   });
 });

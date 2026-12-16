@@ -1,4 +1,3 @@
-import { DateTime } from "luxon";
 import nodemailer from "nodemailer";
 import {
   activeTierRules,
@@ -6,11 +5,10 @@ import {
   expandBadgeRecords,
   getBadge,
   getDailyPeriodWindow,
-  normalizeTimezone,
   type ActivityRecord,
   type ChallengeRule,
 } from "@/lib/engine";
-import { isWithinQuietHours, reminderDeadline, type QuietHoursConfig } from "./scheduler";
+import { chosenSendTime, isWithinQuietHours, type QuietHoursConfig } from "./scheduler";
 
 export interface EveningEmailInput {
   now: Date;
@@ -37,15 +35,7 @@ export function eveningEmailTasks(input: EveningEmailInput): string[] | null {
   const end = new Date(day.endUtc);
   if (lastSeenAt && new Date(lastSeenAt) >= start) return null;
 
-  const deadline = reminderDeadline(end, timezone, quietHours);
-  const local = DateTime.fromJSDate(now).setZone(normalizeTimezone(timezone));
-  const evening = [-1, 0, 1]
-    .map((d) => local.plus({ days: d }).set({ hour: eveningHour, minute: 0, second: 0 }).toJSDate())
-    .find((at) => at >= start && at < end);
-  const sendFrom =
-    evening && evening.getTime() <= deadline.getTime() - 3_600_000
-      ? evening
-      : new Date(deadline.getTime() - 3 * 3_600_000);
+  const sendFrom = chosenSendTime(now, timezone, eveningHour, quietHours);
   if (now < sendFrom || now >= end) return null;
 
   const records = expandBadgeRecords(rules, input.records);

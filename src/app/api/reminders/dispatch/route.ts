@@ -151,6 +151,7 @@ export async function POST(request: NextRequest) {
           timezone: pref.timezone || "UTC",
           quietHours,
           advanceHours,
+          pushHour: pref.daily_preferences?.pushHour ?? null,
         },
         rules,
         mappedRecords,

@@ -35,7 +35,7 @@ To change a badge, edit `badges.ts`, set its `confidence` honestly, and add it t
 
 ## Reminders
 
-**Web Push** ([`scheduler.ts`](../src/lib/reminders/scheduler.ts)): sent before a reset, never in quiet hours. If the reset falls inside quiet hours, a last call goes out before they start. Idempotency keys stop repeats, and expired subscriptions are deleted.
+**Web Push** ([`scheduler.ts`](../src/lib/reminders/scheduler.ts)): sent before a reset, or at the hour the user picks, never in quiet hours. The test button reaches only the device it is pressed on. If the reset falls inside quiet hours, a last call goes out before they start. Idempotency keys stop repeats, and expired subscriptions are deleted.
 
 **Evening email** ([`email.ts`](../src/lib/reminders/email.ts)): at most one a day, only when all of these hold:
 

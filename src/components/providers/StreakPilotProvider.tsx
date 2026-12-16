@@ -354,6 +354,7 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
             morningHour: merged.dailyMorningHour,
             eveningHour: merged.dailyEveningHour,
             emailEnabled: merged.emailEnabled,
+            pushHour: merged.pushHour,
           },
           quiet_hours: {
             enabled: merged.quietHoursEnabled,

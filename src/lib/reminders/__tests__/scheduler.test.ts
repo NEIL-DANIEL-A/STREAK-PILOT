@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computePendingReminders, isWithinQuietHours } from "../scheduler";
-import type { ActivityRecord, ChallengeRule } from "@/lib/engine";
+import { badgeRules, type ActivityRecord, type ChallengeRule } from "@/lib/engine";
 
 describe("Smart Reminder Engine", () => {
   const baseRule: ChallengeRule = {
@@ -71,5 +71,36 @@ describe("Smart Reminder Engine", () => {
     );
     expect(res.skippedQuietHours).toBe(true);
     expect(res.candidates).toHaveLength(0);
+  });
+});
+
+const rules: ChallengeRule[] = badgeRules()
+  .filter((r) => r.badgeId === "visit-7")
+  .map((r) => ({ ...r, id: "v", challengeId: "c", startDate: "2026-01-01" }));
+
+const run = (at: string, pushHour: number) =>
+  computePendingReminders(
+    {
+      userId: "u",
+      enabled: true,
+      timezone: "UTC",
+      quietHours: { enabled: false, startHour: 22, endHour: 7 },
+      advanceHours: 6,
+      pushHour,
+    },
+    rules,
+    [],
+    new Set(),
+    new Date(at)
+  ).candidates;
+
+describe("chosen reminder time", () => {
+  it("waits for the chosen hour", () => {
+    expect(run("2026-03-02T08:59:00Z", 9)).toHaveLength(0);
+    expect(run("2026-03-02T09:00:00Z", 9)).toHaveLength(1);
+  });
+
+  it("still sends a last call when the chosen hour is too late", () => {
+    expect(run("2026-03-02T22:30:00Z", 23)).toHaveLength(1);
   });
 });

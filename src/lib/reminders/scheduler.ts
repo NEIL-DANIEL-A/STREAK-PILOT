@@ -22,6 +22,8 @@ export interface UserReminderProfile {
   timezone: string;
   quietHours: QuietHoursConfig;
   advanceHours: number;
+  /** Local hour to remind at. Null leaves it to each task's time before reset. */
+  pushHour?: number | null;
 }
 
 export interface ReminderCandidate {
@@ -75,6 +77,29 @@ export function reminderDeadline(
 }
 
 /**
+ * When the user's chosen local hour falls in the reset day that is running. If it
+ * would come too late to act, three hours before the deadline instead.
+ */
+export function chosenSendTime(
+  now: Date,
+  timezone: string,
+  hour: number,
+  quietHours: QuietHoursConfig
+): Date {
+  const day = getDailyPeriodWindow(now, "UTC");
+  const start = new Date(day.startUtc);
+  const end = new Date(day.endUtc);
+  const deadline = reminderDeadline(end, timezone, quietHours);
+  const local = DateTime.fromJSDate(now).setZone(normalizeTimezone(timezone));
+  const chosen = [-1, 0, 1]
+    .map((d) => local.plus({ days: d }).set({ hour, minute: 0, second: 0 }).toJSDate())
+    .find((at) => at >= start && at < end);
+  return chosen && chosen.getTime() <= deadline.getTime() - 3_600_000
+    ? chosen
+    : new Date(deadline.getTime() - 3 * 3_600_000);
+}
+
+/**
  * Determines which reminders should be dispatched right now for a given user,
  * respecting quiet hours, completion state, and idempotency keys already sent.
  */
@@ -123,10 +148,18 @@ export function computePendingReminders(
       hoursLeft > 0 &&
       hoursLeft <= (rule.reminderConfig?.advanceHours ?? profile.advanceHours);
 
-    if (!(evalRes.shouldSendReminder || closingSoon) || evalRes.isCompletedForCurrentPeriod) {
-      continue;
-    }
     const isFinalCall = hoursLeft > 0 && hoursLeft <= 2;
+    let due = evalRes.shouldSendReminder || closingSoon;
+    if (profile.pushHour != null) {
+      // At the chosen time, plus a last call. Weekly tasks only on their last day.
+      due =
+        (rule.reminderConfig?.enabled ?? true) &&
+        hoursLeft > 0 &&
+        (rule.frequency === "daily" || (rule.frequency === "weekly" && hoursLeft <= 30)) &&
+        (isFinalCall ||
+          now >= chosenSendTime(now, profile.timezone, profile.pushHour, profile.quietHours));
+    }
+    if (!due || evalRes.isCompletedForCurrentPeriod) continue;
     const label = getBadge(rule.badgeId)?.action ?? rule.title;
 
     const isWeekly =

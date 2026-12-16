@@ -6,7 +6,7 @@ import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
-import { subscribeToPushNotifications } from "@/lib/pwa/pushClient";
+import { currentPushEndpoint, subscribeToPushNotifications } from "@/lib/pwa/pushClient";
 
 const hourLabel = (h: number) => `${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}`;
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -28,10 +28,14 @@ function RemindersContent() {
   const testPush = async () => {
     setSending(true);
     try {
-      const res = await fetch("/api/notifications/test", { method: "POST" });
+      const res = await fetch("/api/notifications/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint: await currentPushEndpoint() }),
+      });
       const data = await res.json();
       setStatus(
-        data.ok ? `Test sent to ${data.sent} device(s).` : data.error || "Could not send a test."
+        data.ok ? "Test sent to this device." : data.error || "Could not send a test."
       );
     } catch {
       setStatus("Could not send a test.");
@@ -82,10 +86,41 @@ function RemindersContent() {
       </section>
 
       <section className="surface-card rounded-3xl p-5 space-y-3">
-        <h2 className="font-semibold flex items-center gap-2">
-          <Smartphone className="w-4 h-4 text-[var(--accent)]" />
-          Push notifications
-        </h2>
+        <label className="flex items-center justify-between gap-3 font-semibold">
+          <span className="flex items-center gap-2">
+            <Smartphone className="w-4 h-4 text-[var(--accent)]" />
+            Push notifications
+          </span>
+          <input
+            type="checkbox"
+            className="switch"
+            checked={reminderPrefs.enabled}
+            onChange={(e) => updateReminderPrefs({ enabled: e.target.checked })}
+          />
+        </label>
+        <p className="text-xs text-[var(--text-secondary)]">
+          Sent to every device you turn on, for tasks still unticked, with a last call shortly
+          before reset.
+        </p>
+        <label className="flex items-center gap-2 text-sm">
+          Remind me at
+          <select
+            value={reminderPrefs.pushHour ?? "auto"}
+            onChange={(e) =>
+              updateReminderPrefs({
+                pushHour: e.target.value === "auto" ? null : Number(e.target.value),
+              })
+            }
+            className="field"
+          >
+            <option value="auto">Automatic</option>
+            {HOURS.map((h) => (
+              <option key={h} value={h}>
+                {hourLabel(h)}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="flex flex-wrap gap-2">
           <button onClick={enablePush} className="btn-primary px-3.5 py-2 rounded-xl text-xs">
             Turn on for this device

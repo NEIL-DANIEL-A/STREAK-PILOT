@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceRoleClient, getAuthenticatedServerContext } from "@/lib/amplify/server";
 import { sendWebPushNotification } from "@/lib/reminders/webpush";
 
-export async function POST() {
+export async function POST(request: Request) {
   const { user, error: authError } = await getAuthenticatedServerContext();
   if (!user) {
     return NextResponse.json(
@@ -11,12 +11,21 @@ export async function POST() {
     );
   }
 
+  const { endpoint } = (await request.json().catch(() => ({}))) as { endpoint?: unknown };
+  if (typeof endpoint !== "string" || !endpoint) {
+    return NextResponse.json(
+      { ok: false, error: "Turn on notifications for this device first." },
+      { status: 400 }
+    );
+  }
+
   try {
     const admin = createServiceRoleClient();
     const { data: subs, error } = await admin
       .from("push_subscriptions")
       .select("id, endpoint, public_key, auth_key")
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)
+      .eq("endpoint", endpoint);
 
     if (error) {
       return NextResponse.json(
@@ -27,7 +36,7 @@ export async function POST() {
 
     if (!subs || subs.length === 0) {
       return NextResponse.json(
-        { ok: false, error: "No active push subscriptions found for your account." },
+        { ok: false, error: "Turn on notifications for this device first." },
         { status: 404 }
       );
     }

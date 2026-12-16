@@ -32,7 +32,7 @@ function BadgesContent() {
 
   return (
     <div className="space-y-4">
-      <PageHeader icon={Trophy} title="Badges" note="Tap a badge to mark it earned.">
+      <PageHeader icon={Trophy} title="Badges" note="View only. Tick daily tasks on Today.">
         {!firstTime && !editing && rules.length > 0 && (
           <button
             onClick={() => setEditing(true)}
@@ -57,9 +57,9 @@ function BadgesContent() {
       ) : (
         <>
           <RewardTracker />
-          <div className="grid lg:grid-cols-2 gap-3">
+          <div className="flex flex-col lg:flex-row lg:flex-wrap gap-3">
             {BADGE_GROUPS.map((group) => (
-              <BadgeGroupCard key={group.title} group={group} rules={rules} onError={setError} />
+              <BadgeGroupCard key={group.title} group={group} rules={rules} />
             ))}
           </div>
           <a

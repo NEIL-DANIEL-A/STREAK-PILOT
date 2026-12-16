@@ -21,6 +21,12 @@ import { POST as testNotifPOST } from "../notifications/test/route";
 import { DELETE as deleteAccountDELETE } from "../account/delete/route";
 import { POST as dispatchPOST } from "../reminders/dispatch/route";
 
+const testRequest = () =>
+  new Request("http://localhost:3000/api/notifications/test", {
+    method: "POST",
+    body: JSON.stringify({ endpoint: "https://push.example/1" }),
+  });
+
 describe("API Route Handlers Security & Behavior", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -37,7 +43,7 @@ describe("API Route Handlers Security & Behavior", () => {
 
   it("POST /api/notifications/test rejects unauthorized users with 401", async () => {
     mockGetAuth.mockResolvedValue({ user: null, error: "Unauthorized" });
-    const res = await testNotifPOST();
+    const res = await testNotifPOST(testRequest());
     expect(res.status).toBe(401);
   });
 
@@ -56,7 +62,7 @@ describe("API Route Handlers Security & Behavior", () => {
 
     mockCreateServiceRole.mockReturnValue({
       from: () => ({
-        select: () => ({ eq: eqSelect }),
+        select: () => ({ eq: () => ({ eq: eqSelect }) }),
         update: () => ({ eq: eqUpdate }),
         delete: () => ({ eq: eqDelete }),
       }),
@@ -66,11 +72,13 @@ describe("API Route Handlers Security & Behavior", () => {
       .mockResolvedValueOnce({ success: true, expired: false, statusCode: 201 })
       .mockResolvedValueOnce({ success: false, expired: true, statusCode: 410 });
 
-    const res = await testNotifPOST();
+    const res = await testNotifPOST(testRequest());
     const body = await res.json();
 
     expect(res.status).toBe(200);
     expect(body.ok).toBe(true);
+    // Only the device that asked is looked up.
+    expect(eqSelect).toHaveBeenCalledWith("endpoint", "https://push.example/1");
     expect(body.sent).toBe(1);
     expect(body.expiredRemoved).toBe(1);
     expect(eqDelete).toHaveBeenCalledWith("id", "sub-2");

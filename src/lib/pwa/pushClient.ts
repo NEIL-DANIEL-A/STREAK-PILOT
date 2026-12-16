@@ -87,3 +87,10 @@ export async function subscribeToPushNotifications(
 
   return { ok: true };
 }
+
+/** The push address of the device in use, if notifications are on here. */
+export async function currentPushEndpoint(): Promise<string | null> {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  return sub?.endpoint ?? null;
+}
