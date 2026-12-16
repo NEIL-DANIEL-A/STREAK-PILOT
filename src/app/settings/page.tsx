@@ -9,7 +9,8 @@ import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
 
 function SettingsContent() {
   const router = useRouter();
-  const { user, profile, isDemoMode, theme, setTheme, signOut } = useStreakPilot();
+  const { user, profile, isDemoMode, theme, setTheme, signOut, canInstallPwa, promptPwaInstall } =
+    useStreakPilot();
   const [deleting, setDeleting] = useState(false);
 
   const handleDeleteAccount = async () => {
@@ -18,7 +19,7 @@ function SettingsContent() {
       router.push("/");
       return;
     }
-    if (!window.confirm("Permanently delete your account and all challenge history?")) {
+    if (!window.confirm("Permanently delete your account and all badge history?")) {
       return;
     }
     setDeleting(true);
@@ -33,10 +34,7 @@ function SettingsContent() {
   return (
     <div className="space-y-6 max-w-2xl">
       <div>
-        <h1 className="text-2xl font-bold">Profile & Settings</h1>
-        <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Manage your account identity, appearance, and connected session.
-        </p>
+        <h1 className="text-2xl font-bold">Settings</h1>
       </div>
 
       <div className="surface-card rounded-2xl p-6 space-y-4">
@@ -57,12 +55,7 @@ function SettingsContent() {
         </div>
 
         <div className="pt-4 border-t border-[var(--border-subtle)] flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium">Appearance Theme</p>
-            <p className="text-xs text-[var(--text-muted)]">
-              Switch between dark navy and light mode.
-            </p>
-          </div>
+          <p className="text-sm font-medium">Theme</p>
           <button
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold elevated-card"
@@ -72,6 +65,12 @@ function SettingsContent() {
           </button>
         </div>
       </div>
+
+      {canInstallPwa && (
+        <button onClick={promptPwaInstall} className="btn-primary px-4 py-2 rounded-xl text-xs">
+          Install app
+        </button>
+      )}
 
       <div className="surface-card rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
         <button

@@ -1,58 +1,55 @@
-# Demo Video Storyboard (< 3 Minutes) & Draft AWS Builder Center Article
+# Demo video script and article draft
 
----
+Neither has been recorded or published.
 
-## Part 1: Demo Video Storyboard (2:45)
+## Demo video (under 3 minutes)
 
-1. **0:00 – 0:25 | The Problem**
-   - Visual: Student checking a calendar at 11:50 PM local time, realizing a UTC-based challenge already reset.
-   - Voiceover: Explain why normal to-do apps fail recurring programmes like AWS Builder Center Student Rewards—timezone boundaries and silent streak loss.
-2. **0:25 – 0:55 | Landing Page & Demo / Sign-Up**
-   - Visual: StreakPilot landing page -> click **Try Interactive Demo** (or sign up on `/auth`).
-   - Voiceover: Introduce StreakPilot's tagline (*"Never lose an achievement to a forgotten task"*) and multi-device sync via AWS Amplify Gen 3.
-3. **0:55 – 1:35 | Urgent Actions & One-Click Check-In**
-   - Visual: Main Dashboard showing the 27-day streak at risk, deterministic urgency explanation, and clicking **Mark Complete** on *Daily Builder Center Login*.
-   - Voiceover: Show real-time progress bar updates and transparent rule-based prioritization.
-4. **1:35 – 2:10 | Challenge Templates, Calendar & Streak Heatmap**
-   - Visual: Open `/challenges` (show **AWS Builder Center Student Rewards** with `Verify Rules` badge and official source URL), `/calendar` weekly reset view, and `/streaks` 12-week heatmap.
-5. **2:10 – 2:45 | PWA Installation & Web Push Notifications**
-   - Visual: Open `/notifications` (quiet hours, timezone, **Send Test Notification**), install PWA, and show the Amplify Gen 3 architecture slide.
+| Time | Show | Say |
+|---|---|---|
+| 0:00 | A streak counter going back to zero | One forgotten evening can cost a 30-day streak. |
+| 0:20 | Home page, sign up | StreakPilot tracks all 21 Builder Center badges. |
+| 0:40 | First-time check-in | Tell it where you are once. |
+| 1:10 | Today, tick two tasks | Each tick counts toward every badge it applies to. |
+| 1:40 | Badges page, reward progress | See how close the 7, 14 and 21 badge rewards are. |
+| 2:05 | Reset notice | Miss a day and it says so honestly. |
+| 2:20 | Reminders page | Push before reset, and an evening email if you have not opened the app. |
+| 2:40 | Architecture diagram | Built on AWS Amplify Gen 3. |
 
----
+Before recording, show only what works on the live site.
 
-## Part 2: Draft AWS Builder Center Article (Ready for Review — Not Published)
+## Article draft
 
-**Category:** `#daily-life-enhancement`  
-**Title:** *Never Lose a Streak Again: Building StreakPilot with AWS Amplify Gen 3 and Web Push*
+**Category:** `#daily-life-enhancement`
+**Title:** Never lose a badge streak again: a Builder Center tracker on AWS Amplify Gen 3
 
-If you have ever participated in a multi-week learning challenge, coding sprint, or community rewards programme like **AWS Builder Center Student Rewards**, you already know the hardest part is not understanding the tasks. Remembering to complete a small daily login, article like, or weekly featured poll before a strict reset boundary is what breaks streaks.
+AWS Builder Center has 21 badges. Several depend on streaks: visiting or liking something every day, or voting and publishing every week. Reaching 7, 14 and 21 badges earns rewards. The activities are small. Remembering them is the hard part, especially because the day resets at midnight UTC. For me in India that is 5:30 in the morning, not midnight.
 
-When a programme resets at **00:00 UTC**, midnight in New York, London, or Bengaluru (`Asia/Kolkata`, UTC+05:30) happens at completely different hours. Standard to-do lists treat every task as a flat checklist with no concept of IANA reset boundaries, consecutive-week rules, or whether a 27-day streak is genuinely at risk.
+I built StreakPilot to solve that one problem. It is an unofficial tracker: it does not log in to Builder Center or read anything from it. You do the activity there, then tick it in StreakPilot.
 
-I built **StreakPilot**—an open-source Progressive Web Application powered by **AWS Amplify Gen 3**—to solve that exact problem.
+### Start from where you are
 
-### 1. Separating Pure Challenge Rules from the UI
+Most people arrive part-way through. The first screen asks for your current streaks, how many articles you have read and which badges you already hold. Tracking starts from those answers instead of zero.
 
-The heart of StreakPilot is a pure, timezone-aware TypeScript rule engine (`src/lib/engine/`). Instead of storing a single fragile `streak_count` integer in the database, StreakPilot records immutable completion events (`activity_records`) with UTC timestamps and recalculates streaks deterministically using **Luxon** in each challenge's configured IANA timezone.
+### One list for today
 
-The engine handles seven extensible rule types—including `DAILY_STREAK`, `WEEKLY_STREAK`, `CONSECUTIVE_WEEKLY`, `CUMULATIVE_COUNT`, `ONE_TIME`, `MILESTONE`, and `FLEXIBLE_RECURRING`—alongside edge cases like Daylight Saving Time (23-hour and 25-hour days), leap years, and duplicate check-ins.
+The Today page shows only the next tier of each activity. If you are working toward the 30-day visit streak, you do not also see the 45 and 90-day ones. One tick counts toward every badge that shares the activity.
 
-On top of rule evaluation, a deterministic prioritization engine scores incomplete activities based on deadline proximity, whether an active streak is genuinely at risk, weekly reset timing, and milestone distance—always displaying a clear, human-readable explanation instead of opaque scores.
+A streak that is not ticked before reset goes back to 1, and the app says how long the lost streak was. That is deliberately strict: an optimistic tracker is worse than none. Badges you have already earned stay earned.
 
-### 2. Full-Stack Backend with AWS Amplify Gen 3
+### Honest about what is known
 
-StreakPilot uses **AWS Amplify Gen 3** (`amplify.jsonc` and `@aws-amplifygen3/adapter-nextjs`) to unify Next.js App Router hosting, authentication, and a managed PostgreSQL 17 database with a PostgREST-compatible Data API.
+Builder Center changed its badges, and not every requirement is documented. Each badge in the code records where its rule came from: the official FAQ, community guides, or the badge icon. Two are still unknown, and the app says so.
 
-Every table is defined in timestamped SQL migrations (`migrations/`) with **Row-Level Security (RLS)** enabled by default. Policies verify `(select auth.uid()) = user_id`, ensuring users can only read and modify their own challenges, activity logs, reminder preferences, and push subscriptions—while public challenge templates remain cleanly shareable and user-verifiable without hardcoding unverified external reward criteria.
+### How it is built
 
-### 3. Background Reminders Even When the Browser Is Closed
+The front end is Next.js with TypeScript, hosted with AWS Amplify Gen 3. Amplify provides email and password sign-in and a PostgreSQL database with a data API. Every user table has Row-Level Security, so people can only read and change their own rows.
 
-Reminders only work if they arrive when the app is closed. StreakPilot registers a Service Worker (`public/sw.js`) and stores multi-device **VAPID Web Push** subscriptions in PostgreSQL.
+The streak logic is plain TypeScript with no React or database in it. Instead of storing a streak number that can drift, the app stores each check-in and recalculates. The same code runs in the browser, on the server and in unit tests.
 
-On the backend, an **Amazon EventBridge Scheduler** rule invokes a lightweight **AWS Lambda** worker (`aws/lambda/reminder-worker.ts`) every 15 minutes, triggering `/api/reminders/dispatch` via a shared worker secret. The dispatcher uses an Amplify `service_role` client signed via AWS SigV4, respects each user's configured quiet hours in their local timezone, prevents duplicate alerts with unique `idempotency_key` constraints in `notification_logs`, and automatically deletes expired `404`/`410` push endpoints.
+### Reminders
 
-### 4. Try It or Build on It
+A scheduled Lambda function calls a protected endpoint every 15 minutes. It sends Web Push notifications before a reset and stays quiet during your quiet hours. If you have not opened the app at all that day, it sends one email through Amazon SES in the evening. It takes the address from your sign-in account, records each send so the same reminder cannot go twice, and includes a link to turn the email off.
 
-StreakPilot includes an isolated **Interactive Demo Mode** (complete with a 27-day streak, pending weekly poll, and cumulative reading tracker) so anyone can explore the dashboard immediately, as well as full PWA installability across desktop Chrome/Edge, Android, and iOS Home Screen.
+### What I learned
 
-By combining Amplify Gen 3's managed PostgreSQL and authentication with a deterministic timezone-aware rule engine and VAPID Web Push, StreakPilot helps learners focus on building skills—without losing weeks of progress to a forgotten click.
+The reset time matters more than the reminder. A message at 8 PM local time is useless to someone whose day ended at 7 PM, so the app sends earlier when the reset or quiet hours would come first. And showing less helped: the first version had challenges, calendars and heatmaps. This one has four pages, and the only question it asks each day is whether you did the thing.

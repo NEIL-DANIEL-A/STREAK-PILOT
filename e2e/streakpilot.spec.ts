@@ -26,61 +26,22 @@ test.describe("StreakPilot Core Workflows", () => {
 
   test("full desktop demo flow across all pages", async ({ page }) => {
     await page.goto("/");
-    await expect(
-      page.getByText("Never lose an achievement to a forgotten task.")
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: /all 21 Builder Center badges/ })).toBeVisible();
 
-    // Enter Demo Mode
-    await page.getByRole("button", { name: "Try Interactive Demo" }).click();
+    await page.getByRole("button", { name: "Try the demo" }).click();
     await expect(page).toHaveURL(/\/dashboard/);
-    await expect(
-      page.getByRole("heading", { name: "Welcome back, Alex Rivera" })
-    ).toBeVisible();
-    await expect(page.getByText("27d")).toBeVisible();
+    await page.getByRole("button", { name: "Mark Visit Builder Center complete" }).click();
+    await expect(page.getByText(/Recorded completion/)).toBeVisible();
 
-    // Complete daily login task
-    await page
-      .getByRole("button", { name: /Mark Visit Builder Center complete/i })
-      .click();
-    await expect(page.getByText(/Recorded completion/i)).toBeVisible();
+    const nav = page.getByRole("navigation", { name: "Main", exact: true });
+    await nav.getByRole("link", { name: "Badges" }).click();
+    await expect(page.getByRole("region", { name: "Visit streak" })).toBeVisible();
 
-    // Challenges: verify template, create custom challenge, pause/resume
-    await page.getByRole("link", { name: "Challenges" }).click();
-    await expect(page).toHaveURL(/\/challenges/);
-    await expect(page.getByText("AWS Builder Center Student Rewards").first()).toBeVisible();
+    await nav.getByRole("link", { name: "Reminders" }).click();
+    await page.getByRole("button", { name: "Send test" }).click();
+    await expect(page.getByText(/Preview:/)).toBeVisible();
 
-    await page.getByRole("button", { name: /Create Custom Challenge/i }).click();
-    await page.getByPlaceholder(/30-Day LeetCode Streak/i).fill("E2E Test Sprint");
-    await page.getByRole("button", { name: "Create Challenge" }).click();
-    await expect(page.getByText("E2E Test Sprint")).toBeVisible();
-
-    // Achievements
-    await page.getByRole("link", { name: "Achievements" }).click();
-    await expect(page).toHaveURL(/\/achievements/);
-    await expect(
-      page.getByRole("heading", { name: /Achievement & Badge Tracker/i })
-    ).toBeVisible();
-
-    // Calendar
-    await page.getByRole("link", { name: "Calendar" }).click();
-    await expect(page).toHaveURL(/\/calendar/);
-    await page.getByRole("button", { name: "Next week" }).click();
-    await page.getByRole("button", { name: "Today" }).click();
-
-    // Streaks
-    await page.getByRole("link", { name: "Streaks" }).click();
-    await expect(page).toHaveURL(/\/streaks/);
-    await expect(page.getByText(/12-Week Activity Heatmap/i)).toBeVisible();
-
-    // Notifications
-    await page.getByRole("link", { name: "Notifications" }).click();
-    await expect(page).toHaveURL(/\/notifications/);
-    await page.getByRole("button", { name: /Send Test Notification/i }).click();
-    await expect(page.getByText(/Preview:|Displayed local browser/i)).toBeVisible();
-
-    // Settings & Theme toggle
-    await page.getByRole("link", { name: "Settings" }).click();
-    await expect(page).toHaveURL(/\/settings/);
+    await nav.getByRole("link", { name: "Settings" }).click();
     await page.getByRole("button", { name: /Switch to Light/i }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   });
@@ -88,7 +49,7 @@ test.describe("StreakPilot Core Workflows", () => {
   test("mobile responsive layout works without horizontal overflow", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
-    await page.getByRole("button", { name: "Try Interactive Demo" }).click();
+    await page.getByRole("button", { name: "Try the demo" }).click();
     await expect(page).toHaveURL(/\/dashboard/);
 
     const hasOverflow = await page.evaluate(() => {
@@ -96,8 +57,8 @@ test.describe("StreakPilot Core Workflows", () => {
     });
     expect(hasOverflow).toBe(false);
 
-    // Open mobile drawer menu
-    await page.getByRole("button", { name: "Toggle menu" }).click();
-    await expect(page.getByRole("link", { name: "Challenges" })).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "Main mobile" }).getByRole("link", { name: "Badges" })
+    ).toBeVisible();
   });
 });

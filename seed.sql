@@ -11,25 +11,5 @@ insert into public.challenge_templates (
   'requires_user_verification',
   '2026-12-15',
   true
-), (
-  'tpl-100-days-of-code',
-  '100 Days of Code',
-  'Code for at least 1 hour every day for 100 consecutive days in your local timezone.',
-  'Coding Challenge',
-  'https://www.100daysofcode.com/',
-  '1.0',
-  'verified',
-  '2026-12-15',
-  true
-), (
-  'tpl-aws-cert-prep',
-  'AWS Certification 30-Day Sprint',
-  'Structured daily study and weekly practice exam cadence for AWS certification.',
-  'Certification',
-  'https://aws.amazon.com/certification/',
-  '1.0',
-  'verified',
-  '2026-12-15',
-  true
 )
 on conflict (id) do nothing;

@@ -31,11 +31,11 @@ Sends a live VAPID Web Push test notification to every subscription registered t
   - `404 Not Found`: No active push subscriptions registered for the user
 
 ### `POST /api/reminders/dispatch`
-Triggered by **Amazon EventBridge Scheduler + AWS Lambda** (`aws/lambda/reminder-worker.ts`). Evaluates active `reminder_preferences`, checks quiet hours in each user's IANA timezone, computes due rules via `computePendingReminders`, deduplicates via `notification_logs.idempotency_key`, sends Web Push payloads, and prunes expired subscriptions.
+Called by the scheduled Lambda worker (`aws/lambda/reminder-worker.ts`). For each user it sends at most one evening email a day through Amazon SES, then any due Web Push reminders. See [reminders](./ARCHITECTURE_AND_GUIDE.md#reminders).
 
 - **Auth:** Required `Authorization: Bearer <REMINDER_WORKER_SECRET>`
 - **Responses:**
-  - `200 OK`: `{ "ok": true, "totalSent": 3, "totalSkippedQuiet": 1, "totalExpiredRemoved": 0, "timestamp": "..." }`
+  - `200 OK`: `{ "ok": true, "totalSent": 3, "totalEmailed": 1, "totalEmailFailed": 0, "totalSkippedQuiet": 1, "totalExpiredRemoved": 0, "timestamp": "..." }`
   - `401 Unauthorized`: Missing or mismatched `REMINDER_WORKER_SECRET`
 
 ### `DELETE /api/account/delete`
@@ -52,11 +52,11 @@ Permanently deletes the authenticated user's Amplify Auth account using `createS
 
 Accessed through `@aws-amplifygen3/backend-client-js` (`getBackendClient().from(...)`). All private tables enforce PostgreSQL Row-Level Security (`(select auth.uid()) = user_id`):
 
-- `profiles` — User profile, timezone, theme, onboarding status
-- `challenge_templates` & `challenge_template_rules` — Public templates (`select` only for `authenticated, anon`)
-- `user_challenges` — User challenge instances
-- `achievements` — Rules attached to user challenges
-- `activity_records` — Immutable activity completion records
-- `reminder_preferences` — Daily/weekly reminder & quiet hours settings
-- `push_subscriptions` — Multi-device Web Push endpoints & VAPID public keys
-- `notification_logs` — Idempotent notification delivery audit logs
+- `profiles`: name, email, timezone, `last_seen_at`
+- `challenge_templates` and `challenge_template_rules`: public, read only
+- `user_challenges`: the user's badge tracker
+- `achievements`: one row per badge
+- `activity_records`: check-ins
+- `reminder_preferences`: push, email and quiet-hour settings
+- `push_subscriptions`: devices
+- `notification_logs`: what was sent

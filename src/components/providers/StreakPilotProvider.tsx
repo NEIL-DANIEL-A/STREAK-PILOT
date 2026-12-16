@@ -5,6 +5,7 @@ import { getBackendClient, isBackendConfigured } from "@/lib/amplify/client";
 import { createDemoDataset, type DemoDataset } from "@/lib/data/demo";
 import { fetchUserWorkspaceData, type UserProfile } from "@/lib/data/repository";
 import {
+  BADGE_TEMPLATE_ID,
   CHALLENGE_TEMPLATES,
   completionKey,
   expandBadgeRecords,
@@ -46,25 +47,7 @@ interface StreakPilotContextValue {
   resetDemoData: () => void;
   refreshWorkspace: () => Promise<void>;
   completeActivity: (achievementId: string, notes?: string) => Promise<{ ok: boolean; error?: string }>;
-  createChallengeFromTemplate: (
-    templateId: string,
-    customName?: string,
-    timezone?: string
-  ) => Promise<{ ok: boolean; error?: string }>;
-  createCustomChallenge: (input: {
-    name: string;
-    description: string;
-    category: string;
-    timezone: string;
-    startDate: string;
-    endDate?: string;
-    rules: Omit<ChallengeRule, "id" | "challengeId" | "startDate">[];
-  }) => Promise<{ ok: boolean; error?: string }>;
-  updateChallengeStatus: (
-    challengeId: string,
-    status: "active" | "paused" | "completed" | "archived"
-  ) => Promise<void>;
-  deleteChallenge: (challengeId: string) => Promise<void>;
+  startTracking: () => Promise<{ ok: boolean; error?: string }>;
   updateRules: (
     ruleIds: string[],
     patch: RulePatch | ((rule: ChallengeRule) => RulePatch)
@@ -159,7 +142,30 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
       setBackendReachable(true);
 
       const ws = await fetchUserWorkspaceData(sessionUser.id);
-      setProfile(ws.profile);
+      // First visit: save the sign-up email and timezone so reminders can reach the user.
+      let nextProfile = ws.profile;
+      if (!nextProfile) {
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        nextProfile = {
+          id: sessionUser.id,
+          display_name: sessionUser.name ?? "",
+          email: sessionUser.email ?? "",
+          timezone,
+          theme: "dark",
+          onboarding_completed: true,
+        };
+        await backend.from("profiles").upsert(nextProfile, { onConflict: "id" });
+        await backend
+          .from("reminder_preferences")
+          .upsert({ user_id: sessionUser.id, enabled: true, timezone }, { onConflict: "user_id" });
+      }
+      // The evening email is only sent to people who have not opened the app that day.
+      await backend
+        .from("profiles")
+        .update({ last_seen_at: new Date().toISOString() })
+        .eq("id", sessionUser.id);
+      if (ws.reminderPreferences) setReminderPrefs(ws.reminderPreferences);
+      setProfile(nextProfile);
       setChallenges(ws.challenges);
       setRecords(ws.records);
     } catch {
@@ -253,63 +259,39 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
     [isDemoMode, user, challenges, refreshWorkspace]
   );
 
-  const createChallengeFromTemplate = useCallback(
-    async (
-      templateId: string,
-      customName?: string,
-      timezone = "UTC"
-    ): Promise<{ ok: boolean; error?: string }> => {
-      const tpl = CHALLENGE_TEMPLATES.find((t) => t.id === templateId);
-      if (!tpl) return { ok: false, error: "Template not found" };
-      const startDate = new Date().toISOString().slice(0, 10);
-      const zone = tpl.fixedTimezone ? tpl.defaultTimezone : timezone || tpl.defaultTimezone;
-      if (tpl.fixedTimezone && challenges.some((c) => c.rules.some((r) => r.badgeId))) {
-        return { ok: false, error: "You are already tracking these badges." };
-      }
+  const startTracking = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    const tpl = CHALLENGE_TEMPLATES.find((t) => t.id === BADGE_TEMPLATE_ID)!;
+    if (challenges.some((c) => c.rules.length > 0)) return { ok: true };
+    const startDate = new Date().toISOString().slice(0, 10);
 
-      if (isDemoMode) {
-        const newChalId = `demo-chal-${Date.now()}`;
-        const newChal: ChallengeWithRules = {
-          id: newChalId,
-          name: customName || tpl.name,
-          status: "active",
-          rules: tpl.rules.map((r, idx) => ({
-            ...r,
-            id: `demo-rule-${Date.now()}-${idx}`,
-            challengeId: newChalId,
-            startDate,
-            timezone: zone,
-          })),
-        };
-        setDemoState((prev) => ({
-          ...prev,
-          challenges: [newChal, ...prev.challenges],
-        }));
-        setChallenges((prev) => [newChal, ...prev]);
-        return { ok: true };
-      }
+    if (isDemoMode) {
+      const fresh = createDemoDataset();
+      setDemoState(fresh);
+      return { ok: true };
+    }
 
-      if (!user) return { ok: false, error: "Not authenticated" };
-      const backend = getBackendClient();
-      const { data: chalData, error: chalErr } = await backend
-        .from("user_challenges")
-        .insert({
-          template_id: tpl.id,
-          custom_name: customName || tpl.name,
-          description: tpl.description,
-          category: tpl.category,
-          status: "active",
-          start_date: startDate,
-          timezone: zone,
-        })
-        .select()
-        .single();
+    if (!user) return { ok: false, error: "Not authenticated" };
+    const backend = getBackendClient();
+    const { data: chalData, error: chalErr } = await backend
+      .from("user_challenges")
+      .insert({
+        template_id: tpl.id,
+        custom_name: tpl.name,
+        description: tpl.description,
+        category: tpl.category,
+        status: "active",
+        start_date: startDate,
+        timezone: tpl.defaultTimezone,
+      })
+      .select()
+      .single();
 
-      if (chalErr || !chalData) {
-        return { ok: false, error: chalErr?.message || "Failed to create challenge" };
-      }
+    if (chalErr || !chalData) {
+      return { ok: false, error: chalErr?.message || "Could not start tracking" };
+    }
 
-      const achPayload = tpl.rules.map((r) => ({
+    const { error: achErr } = await backend.from("achievements").insert(
+      tpl.rules.map((r) => ({
         challenge_id: chalData.id,
         title: r.title,
         description: r.description ?? "",
@@ -318,129 +300,13 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
         required_activity: r.requiredActivity,
         target_value: r.targetValue,
         rule_configuration: toRuleConfiguration(r),
-      }));
+      }))
+    );
+    if (achErr) return { ok: false, error: achErr.message };
 
-      const { error: achErr } = await backend.from("achievements").insert(achPayload);
-      if (achErr) return { ok: false, error: achErr.message };
-
-      await refreshWorkspace();
-      return { ok: true };
-    },
-    [isDemoMode, user, challenges, refreshWorkspace]
-  );
-
-  const createCustomChallenge = useCallback(
-    async (input: {
-      name: string;
-      description: string;
-      category: string;
-      timezone: string;
-      startDate: string;
-      endDate?: string;
-      rules: Omit<ChallengeRule, "id" | "challengeId" | "startDate">[];
-    }): Promise<{ ok: boolean; error?: string }> => {
-      if (isDemoMode) {
-        const newChalId = `demo-chal-${Date.now()}`;
-        const newChal: ChallengeWithRules = {
-          id: newChalId,
-          name: input.name,
-          status: "active",
-          rules: input.rules.map((r, idx) => ({
-            ...r,
-            id: `demo-rule-${Date.now()}-${idx}`,
-            challengeId: newChalId,
-            startDate: input.startDate,
-            endDate: input.endDate,
-            timezone: input.timezone,
-          })),
-        };
-        setDemoState((prev) => ({
-          ...prev,
-          challenges: [newChal, ...prev.challenges],
-        }));
-        setChallenges((prev) => [newChal, ...prev]);
-        return { ok: true };
-      }
-
-      if (!user) return { ok: false, error: "Not authenticated" };
-      const backend = getBackendClient();
-      const { data: chalData, error: chalErr } = await backend
-        .from("user_challenges")
-        .insert({
-          custom_name: input.name,
-          description: input.description,
-          category: input.category,
-          status: "active",
-          start_date: input.startDate,
-          end_date: input.endDate || null,
-          timezone: input.timezone,
-        })
-        .select()
-        .single();
-
-      if (chalErr || !chalData) {
-        return { ok: false, error: chalErr?.message || "Failed to create challenge" };
-      }
-
-      if (input.rules.length > 0) {
-        const { error: achErr } = await backend.from("achievements").insert(
-          input.rules.map((r) => ({
-            challenge_id: chalData.id,
-            title: r.title,
-            description: r.description ?? "",
-            rule_type: r.ruleType,
-            frequency: r.frequency,
-            required_activity: r.requiredActivity,
-            target_value: r.targetValue,
-            rule_configuration: toRuleConfiguration(r),
-          }))
-        );
-        if (achErr) return { ok: false, error: achErr.message };
-      }
-
-      await refreshWorkspace();
-      return { ok: true };
-    },
-    [isDemoMode, user, refreshWorkspace]
-  );
-
-  const updateChallengeStatus = useCallback(
-    async (challengeId: string, status: "active" | "paused" | "completed" | "archived") => {
-      if (isDemoMode) {
-        setDemoState((prev) => ({
-          ...prev,
-          challenges: prev.challenges.map((c) =>
-            c.id === challengeId ? { ...c, status } : c
-          ),
-        }));
-        setChallenges((prev) =>
-          prev.map((c) => (c.id === challengeId ? { ...c, status } : c))
-        );
-        return;
-      }
-      const backend = getBackendClient();
-      await backend.from("user_challenges").update({ status }).eq("id", challengeId);
-      await refreshWorkspace();
-    },
-    [isDemoMode, refreshWorkspace]
-  );
-
-  const deleteChallenge = useCallback(
-    async (challengeId: string) => {
-      if (isDemoMode) {
-        setDemoState((prev) => ({
-          ...prev,
-          challenges: prev.challenges.filter((c) => c.id !== challengeId),
-        }));
-        setChallenges((prev) => prev.filter((c) => c.id !== challengeId));
-        return;
-      }
-      const backend = getBackendClient();
-      await backend.from("user_challenges").delete().eq("id", challengeId);
-      await refreshWorkspace();
-    },
-    [isDemoMode, refreshWorkspace]
-  );
+    await refreshWorkspace();
+    return { ok: true };
+  }, [isDemoMode, user, challenges, refreshWorkspace]);
 
   const updateRules = useCallback(
     async (
@@ -505,6 +371,7 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
           daily_preferences: {
             morningHour: merged.dailyMorningHour,
             eveningHour: merged.dailyEveningHour,
+            emailEnabled: merged.emailEnabled,
           },
           quiet_hours: {
             enabled: merged.quietHoursEnabled,
@@ -552,10 +419,7 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
         resetDemoData,
         refreshWorkspace,
         completeActivity,
-        createChallengeFromTemplate,
-        createCustomChallenge,
-        updateChallengeStatus,
-        deleteChallenge,
+        startTracking,
         updateRules,
         updateReminderPrefs,
         signOut,

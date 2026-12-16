@@ -109,3 +109,9 @@ export interface PrioritizedTask {
   progressPercentage: number;
   timezone: string;
 }
+export interface ChallengeWithRules {
+  id: string;
+  name: string;
+  status: "active" | "paused" | "completed" | "archived";
+  rules: ChallengeRule[];
+}

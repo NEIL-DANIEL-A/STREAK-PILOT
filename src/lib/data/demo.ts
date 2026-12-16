@@ -11,6 +11,7 @@ export interface DemoDataset {
     timezone: string;
     dailyMorningHour: number;
     dailyEveningHour: number;
+    emailEnabled: boolean;
     quietHoursEnabled: boolean;
     quietStartHour: number;
     quietEndHour: number;
@@ -20,8 +21,8 @@ export interface DemoDataset {
 
 /**
  * Generates a realistic fictional demonstration dataset:
- * - Student with multiple active achievements
- * - 27-day login streak (today's login still pending!)
+ * - Student part-way through the Builder Center badges
+ * - 27-day visit streak (today's visit still pending!)
  * - Incomplete daily like action
  * - Pending weekly wish vote
  * - Cumulative reading objective (14 / 20 articles)
@@ -44,27 +45,6 @@ export function createDemoDataset(now: Date = new Date()): DemoDataset {
         earnedAt:
           r.badgeId === "hello-world" || r.badgeId === "photo-finisher" ? startDate : null,
       })),
-    },
-    {
-      id: "demo-chal-cert",
-      name: "AWS Solutions Architect 30-Day Sprint",
-      status: "active",
-      rules: [
-        {
-          id: "demo-rule-study",
-          challengeId: "demo-chal-cert",
-          title: "Daily Study Module",
-          description: "Complete 1 architecture domain module.",
-          ruleType: "DAILY_STREAK",
-          frequency: "daily",
-          requiredActivity: "study_module",
-          targetValue: 30,
-          startDate,
-          timezone: "Asia/Kolkata",
-          dailyResetHour: 0,
-          reminderConfig: { enabled: true, advanceHours: 6 },
-        },
-      ],
     },
   ];
 
@@ -114,14 +94,6 @@ export function createDemoDataset(now: Date = new Date()): DemoDataset {
     });
   }
 
-  // Today's study module completed
-  records.push({
-    id: "demo-rec-study-0",
-    achievementId: "demo-rule-study",
-    completedAt: nowUtc.minus({ hours: 2 }).toISO()!,
-    source: "manual",
-  });
-
   return {
     displayName: "Alex Rivera (Demo Student)",
     timezone: "UTC",
@@ -131,7 +103,8 @@ export function createDemoDataset(now: Date = new Date()): DemoDataset {
       enabled: true,
       timezone: "UTC",
       dailyMorningHour: 9,
-      dailyEveningHour: 19,
+      dailyEveningHour: 20,
+      emailEnabled: true,
       quietHoursEnabled: true,
       quietStartHour: 22,
       quietEndHour: 7,

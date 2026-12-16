@@ -14,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "StreakPilot — Never lose an achievement to a forgotten task",
+  title: "StreakPilot — Builder Center badge tracker",
   description:
-    "Turn recurring learning challenges, certification goals, and community rewards into scheduled tasks with timezone-aware streak tracking and Web Push reminders.",
+    "Track all 21 AWS Builder Center badges and get reminded before a streak resets.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
