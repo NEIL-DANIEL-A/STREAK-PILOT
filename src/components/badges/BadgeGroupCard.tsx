@@ -1,7 +1,21 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, Plus } from "lucide-react";
+import {
+  BookOpen,
+  CalendarCheck,
+  Check,
+  CircleHelp,
+  Heart,
+  Lightbulb,
+  PenLine,
+  Plus,
+  Undo2,
+  UserRound,
+  Vote,
+  type LucideIcon,
+} from "lucide-react";
+import { Ring } from "@/components/ui/Ring";
 import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
 import {
   evaluateRule,
@@ -12,6 +26,7 @@ import {
 
 export interface BadgeGroup {
   title: string;
+  icon: LucideIcon;
   badgeIds: string[];
   /** Set for activities that add up over time, which get a number input. */
   counter?: { activity: string; unit: string };
@@ -20,39 +35,46 @@ export interface BadgeGroup {
 export const BADGE_GROUPS: BadgeGroup[] = [
   {
     title: "Visit streak",
+    icon: CalendarCheck,
     badgeIds: ["visit-7", "visit-30", "visit-45", "visit-90"],
     counter: { activity: "visit", unit: "days" },
   },
   {
     title: "Like streak",
+    icon: Heart,
     badgeIds: ["like-7", "like-30", "like-45", "like-90"],
     counter: { activity: "like", unit: "days" },
   },
   {
     title: "Reading",
+    icon: BookOpen,
     badgeIds: ["read-10", "read-20"],
     counter: { activity: "read_article", unit: "articles" },
   },
   {
     title: "Weekly wish votes",
+    icon: Vote,
     badgeIds: ["wish-vote-4"],
     counter: { activity: "wish_vote", unit: "weeks" },
   },
   {
     title: "Publishing",
+    icon: PenLine,
     badgeIds: ["publish-4", "first-article"],
     counter: { activity: "publish_article", unit: "weeks" },
   },
   {
     title: "Your wishes",
+    icon: Lightbulb,
     badgeIds: ["idea-influencer", "first-wish"],
     counter: { activity: "wish_vote_received", unit: "votes" },
   },
   {
     title: "Profile and community",
+    icon: UserRound,
     badgeIds: ["hello-world", "photo-finisher", "discussion-debut", "mobile-app"],
   },
-  { title: "Not identified yet", badgeIds: ["check-single", "check-double"] },
+  { title: "Not identified yet", icon: CircleHelp, badgeIds: ["check-single", "check-double"] },
 ];
 
 export function BadgeGroupCard({
@@ -64,7 +86,7 @@ export function BadgeGroupCard({
   rules: ChallengeRule[];
   onError: (message: string | null) => void;
 }) {
-  const { records, completeActivity, updateRules } = useStreakPilot();
+  const { records, completeActivity, uncompleteActivity, updateRules } = useStreakPilot();
   const [draft, setDraft] = useState<string | null>(null);
 
   const members = group.badgeIds
@@ -100,13 +122,20 @@ export function BadgeGroupCard({
     : main?.frequency === "daily"
       ? "Done today"
       : "Done this week";
+  const undoLabel = main?.frequency === "daily" ? "Undo today" : "Undo this week";
+  const Icon = group.icon;
 
   return (
-    <section aria-label={group.title} className="surface-card rounded-2xl p-4 space-y-3">
-      <h2 className="font-semibold text-base">{group.title}</h2>
+    <section aria-label={group.title} className="surface-card rounded-3xl p-5 flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="grid w-10 h-10 shrink-0 place-items-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+          <Icon className="w-5 h-5" />
+        </span>
+        <h2 className="font-semibold text-base flex-1">{group.title}</h2>
+      </div>
 
       {main && group.counter && (
-        <form onSubmit={save} className="flex flex-wrap items-center gap-2 text-sm">
+        <form onSubmit={save} className="flex flex-wrap items-center gap-2">
           <input
             type="number"
             min={0}
@@ -114,34 +143,43 @@ export function BadgeGroupCard({
             aria-label={`${group.title}: current ${group.counter.unit}`}
             value={draft ?? String(value)}
             onChange={(e) => setDraft(e.target.value)}
-            className="field w-20"
+            className="field w-24 !rounded-xl text-2xl font-bold tabular-nums"
           />
           <span className="text-xs text-[var(--text-muted)]">{group.counter.unit}</span>
           {draft !== null && draft !== String(value) ? (
-            <button type="submit" className="btn-primary ml-auto px-3 py-1.5 rounded-lg text-xs">
+            <button type="submit" className="btn-primary ml-auto px-4 py-2 rounded-xl text-xs">
               Save
+            </button>
+          ) : done ? (
+            <button
+              type="button"
+              onClick={async () => report(await uncompleteActivity(main.id))}
+              className="btn-glass ml-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              {undoLabel}
             </button>
           ) : (
             <button
               type="button"
-              disabled={done}
               onClick={async () => report(await completeActivity(main.id))}
-              className="elevated-card ml-auto inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold"
+              className="btn-primary ml-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs"
             >
-              {done ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+              <Plus className="w-3.5 h-3.5" />
               {quickLabel}
             </button>
           )}
         </form>
       )}
 
-      <ul className="space-y-1.5">
+      <ul className="mt-auto grid grid-cols-2 sm:grid-cols-4 gap-2">
         {members.map((rule) => {
           const info = getBadge(rule.badgeId)!;
           const status = evaluateRule(rule, records);
           const earned = status.isAchievementCompleted;
+          const counts = info.ruleType !== "ONE_TIME";
           return (
-            <li key={rule.id}>
+            <li key={rule.id} className="flex">
               <button
                 type="button"
                 aria-pressed={earned}
@@ -155,25 +193,24 @@ export function BadgeGroupCard({
                     })
                   )
                 }
-                className={`w-full !opacity-100 flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs elevated-card ${
+                className={`w-full !opacity-100 flex flex-col items-center gap-2 rounded-2xl px-2 py-3 text-center elevated-card ${
                   earned ? "!border-[var(--success)]" : ""
                 }`}
               >
-                <span
-                  className={`w-4 h-4 shrink-0 rounded-full border flex items-center justify-center ${
-                    earned
-                      ? "bg-[var(--success)] border-[var(--success)] text-[var(--bg-primary)]"
-                      : "border-[var(--border-strong)]"
-                  }`}
+                <Ring
+                  size={52}
+                  percent={earned ? 100 : status.progressPercentage}
+                  color={earned ? "var(--success)" : "var(--accent)"}
                 >
-                  {earned && <Check className="w-3 h-3" />}
-                </span>
-                <span className="flex-1">{info.name}</span>
-                {!earned && info.ruleType !== "ONE_TIME" && (
-                  <span className="text-[var(--text-muted)]">
-                    {status.currentProgress}/{status.targetValue}
-                  </span>
-                )}
+                  {earned ? (
+                    <Check className="w-5 h-5 text-[var(--success)]" />
+                  ) : (
+                    <span className="text-xs text-[var(--text-secondary)]">
+                      {counts ? `${status.currentProgress}/${status.targetValue}` : ""}
+                    </span>
+                  )}
+                </Ring>
+                <span className="text-[11px] leading-tight font-medium">{info.name}</span>
               </button>
             </li>
           );

@@ -88,7 +88,7 @@ export function CheckInForm({ onDone }: { onDone: () => void }) {
 
   return (
     <form onSubmit={save} className="space-y-4">
-      <section className="surface-card rounded-2xl p-5 space-y-3">
+      <section className="surface-card rounded-3xl p-5 space-y-3">
         <h2 className="font-semibold text-base">Where are you now?</h2>
         <p className="text-xs text-[var(--text-secondary)]">
           Check your Builder Center profile and copy your progress here. Leave 0 if you have not
@@ -106,7 +106,7 @@ export function CheckInForm({ onDone }: { onDone: () => void }) {
               max={400}
               value={counts[activity]}
               onChange={(e) => setCounts((prev) => ({ ...prev, [activity]: e.target.value }))}
-              className="w-20 px-2 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-strong)]"
+              className="field w-20"
             />
             <span className="text-[var(--text-muted)] w-14">{unit}</span>
             {period && (
@@ -126,7 +126,7 @@ export function CheckInForm({ onDone }: { onDone: () => void }) {
         ))}
       </section>
 
-      <section className="surface-card rounded-2xl p-5 space-y-3">
+      <section className="surface-card rounded-3xl p-5 space-y-3">
         <h2 className="font-semibold text-base">Which badges do you already have?</h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {rules.map((rule) => {
@@ -154,7 +154,7 @@ export function CheckInForm({ onDone }: { onDone: () => void }) {
       </section>
 
       {error && (
-        <p role="alert" className="text-xs text-red-400">
+        <p role="alert" className="text-xs text-[var(--danger)]">
           {error}
         </p>
       )}
@@ -162,7 +162,7 @@ export function CheckInForm({ onDone }: { onDone: () => void }) {
         <button
           type="submit"
           disabled={saving}
-          className="px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--accent)] text-slate-950 disabled:opacity-40"
+          className="btn-primary px-4 py-2 rounded-xl text-xs"
         >
           {firstTime ? "Start tracking" : "Save changes"}
         </button>

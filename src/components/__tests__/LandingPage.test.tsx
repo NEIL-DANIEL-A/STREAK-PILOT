@@ -18,6 +18,5 @@ describe("LandingPage", () => {
 
     expect(screen.getByRole("heading", { name: /all 21 Builder Center badges/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Start tracking" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try the demo" })).toBeInTheDocument();
   });
 });

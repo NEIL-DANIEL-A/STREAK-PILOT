@@ -8,6 +8,8 @@ import { AuthGuard } from "@/components/auth/AuthGuard";
 import { RewardTracker } from "@/components/badges/RewardTracker";
 import { StreakResetNotice } from "@/components/badges/StreakResetNotice";
 import { AppShell } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { Ring } from "@/components/ui/Ring";
 import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
 import {
   activeTierRules,
@@ -21,7 +23,7 @@ import {
 const UNIT: Record<string, string> = { daily: "days", weekly: "weeks", flexible: "articles" };
 
 function TodayContent() {
-  const { challenges, records, completeActivity } = useStreakPilot();
+  const { challenges, records, completeActivity, uncompleteActivity } = useStreakPilot();
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -42,36 +44,37 @@ function TodayContent() {
     setMessage(res.ok ? `Recorded completion for "${label}"` : res.error || "Could not save");
   };
 
+  const untick = async (id: string, label: string) => {
+    setBusy(id);
+    const res = await uncompleteActivity(id);
+    setBusy(null);
+    setMessage(res.ok ? `Removed the tick for "${label}"` : res.error || "Could not undo");
+  };
+
   return (
     <div className="space-y-4">
-      <header className="surface-card rounded-3xl p-5 flex items-center gap-4">
-        {ready && (
-          <div
-            role="img"
-            aria-label={`${doneCount} of ${tasks.length} done`}
-            className="grid w-20 h-20 shrink-0 place-items-center rounded-full"
-            style={{
-              background: `conic-gradient(var(--accent) ${percent}%, var(--border-strong) 0)`,
-            }}
-          >
-            <span className="grid w-16 h-16 place-items-center rounded-full bg-[var(--bg-primary)] text-lg font-bold">
-              {doneCount}/{tasks.length}
-            </span>
-          </div>
-        )}
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold">Today</h1>
-          <p className="text-sm text-[var(--text-secondary)]">Resets at {resets} your time.</p>
-          <a
-            href={new URL(BADGE_SOURCE_URL).origin}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-1 inline-flex items-center gap-1 text-sm text-[var(--accent)] hover:underline"
-          >
-            Open Builder Center <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        </div>
-      </header>
+      <PageHeader
+        title="Today"
+        lead={
+          ready ? (
+            <Ring size={80} percent={percent} label={`${doneCount} of ${tasks.length} done`}>
+              <span className="text-lg">
+                {doneCount}/{tasks.length}
+              </span>
+            </Ring>
+          ) : undefined
+        }
+        note={<>Resets at {resets} your time.</>}
+      >
+        <a
+          href={new URL(BADGE_SOURCE_URL).origin}
+          target="_blank"
+          rel="noreferrer"
+          className="btn-glass inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs"
+        >
+          Open Builder Center <ExternalLink className="w-3.5 h-3.5" />
+        </a>
+      </PageHeader>
 
       {rules.length === 0 || needsCheckIn(rules) ? (
         <div className="surface-card rounded-3xl p-6 flex flex-wrap items-center justify-between gap-3">
@@ -99,10 +102,10 @@ function TodayContent() {
                   className={`surface-card rounded-2xl flex items-center gap-3 p-4 ${done ? "opacity-60" : ""}`}
                 >
                   <button
-                    onClick={() => tick(rule.id, label)}
-                    disabled={done || busy === rule.id}
-                    aria-label={`Mark ${label} complete`}
-                    className="shrink-0 !opacity-100"
+                    onClick={() => (done ? untick : tick)(rule.id, label)}
+                    disabled={busy === rule.id}
+                    aria-label={done ? `Undo ${label}` : `Mark ${label} complete`}
+                    className="shrink-0"
                   >
                     {done ? (
                       <CheckCircle2 className="w-7 h-7 text-[var(--success)]" />
@@ -123,7 +126,7 @@ function TodayContent() {
           </ul>
 
           <p role="status" className="text-xs text-[var(--text-secondary)]">
-            {message ?? "Tick each one after you do it. A missed tick restarts that streak."}
+            {message ?? "Tick each one after you do it, or tap a tick again to remove it."}
           </p>
 
           <RewardTracker />

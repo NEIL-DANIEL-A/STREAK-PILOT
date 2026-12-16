@@ -1,7 +1,6 @@
 "use client";
 
 import { getBackendClient } from "@/lib/amplify/client";
-import type { DemoDataset } from "./demo";
 import type { ActivityRecord, ChallengeRule, ChallengeWithRules } from "@/lib/engine";
 
 export interface UserProfile {
@@ -13,11 +12,35 @@ export interface UserProfile {
   onboarding_completed: boolean;
 }
 
+export interface ReminderPrefs {
+  enabled: boolean;
+  timezone: string;
+  dailyMorningHour: number;
+  dailyEveningHour: number;
+  emailEnabled: boolean;
+  quietHoursEnabled: boolean;
+  quietStartHour: number;
+  quietEndHour: number;
+  advanceHours: number;
+}
+
+export const DEFAULT_REMINDER_PREFS: ReminderPrefs = {
+  enabled: true,
+  timezone: "UTC",
+  dailyMorningHour: 9,
+  dailyEveningHour: 20,
+  emailEnabled: true,
+  quietHoursEnabled: true,
+  quietStartHour: 22,
+  quietEndHour: 7,
+  advanceHours: 6,
+};
+
 export async function fetchUserWorkspaceData(userId: string): Promise<{
   profile: UserProfile | null;
   challenges: ChallengeWithRules[];
   records: ActivityRecord[];
-  reminderPreferences: DemoDataset["reminderPreferences"] | null;
+  reminderPreferences: ReminderPrefs | null;
 }> {
   const backend = getBackendClient();
 

@@ -3,7 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import { DateTime } from "luxon";
-import { Award, ShieldAlert } from "lucide-react";
+import { Award, Check } from "lucide-react";
 import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
 import { rewardSummary } from "@/lib/engine";
 
@@ -17,7 +17,7 @@ export function RewardTracker() {
   if (summary.total === 0) return null;
 
   return (
-    <div className="surface-card rounded-2xl p-5 space-y-4">
+    <div className="surface-card rounded-3xl p-5 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-semibold flex items-center gap-2">
           <Award className="w-4 h-4 text-[var(--accent)]" />
@@ -28,9 +28,9 @@ export function RewardTracker() {
         </Link>
       </div>
 
-      <div className="w-full h-2.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+      <div className="w-full h-3 rounded-full bg-[var(--border-strong)] overflow-hidden">
         <div
-          className="h-full bg-[var(--accent)] transition-all"
+          className="h-full rounded-full transition-all bg-gradient-to-r from-[var(--accent)] to-[var(--accent-2)]"
           style={{ width: `${Math.round((summary.earned / summary.total) * 100)}%` }}
         />
       </div>
@@ -39,15 +39,16 @@ export function RewardTracker() {
         {summary.tiers.map((tier) => (
           <div
             key={tier.badges}
-            className={`p-2 rounded-xl border ${
-              tier.reached
-                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
-                : "elevated-card text-[var(--text-muted)]"
+            className={`elevated-card rounded-2xl p-3 ${
+              tier.reached ? "!border-[var(--success)]" : ""
             }`}
           >
-            <p className="font-semibold">{tier.badges} badges</p>
-            <p className="text-[10px]">{tier.reward}</p>
-            <p className="text-[10px] mt-1">
+            <p className="text-lg font-bold flex items-center justify-center gap-1">
+              {tier.reached && <Check className="w-4 h-4 text-[var(--success)]" />}
+              {tier.badges}
+            </p>
+            <p className="text-[11px] text-[var(--text-secondary)]">{tier.reward}</p>
+            <p className="text-[11px] mt-1 text-[var(--text-muted)]">
               {tier.reached
                 ? "Reached"
                 : tier.earliestDate === DateTime.utc().toFormat("yyyy-MM-dd")
@@ -60,13 +61,10 @@ export function RewardTracker() {
         ))}
       </div>
 
-      <div className="rounded-xl p-3 bg-[var(--bg-elevated)] flex items-start gap-2 text-[11px] text-[var(--text-secondary)]">
-        <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-        <span>
-          Manual tracker. Dates assume you miss nothing. Badges and rewards must be confirmed on
-          AWS Builder Center.
-        </span>
-      </div>
+      <p className="text-[11px] text-[var(--text-muted)]">
+        Manual tracker. Dates assume you miss nothing. Confirm badges and rewards on AWS Builder
+        Center.
+      </p>
     </div>
   );
 }

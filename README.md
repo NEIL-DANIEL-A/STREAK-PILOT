@@ -22,8 +22,6 @@ Streaks run on UTC, as Builder Center's do.
 | Reminders (`/notifications`) | Evening email, push notifications, quiet hours |
 | Settings (`/settings`) | Theme, install, log out, delete account |
 
-Demo mode (**Try the demo** on the home page) uses sample data held in memory.
-
 ## Badge rules are partly unconfirmed
 
 Requirements come from the [official FAQ](https://builder.aws.com/faq#badges), community guides and the badge icons, and each entry in [`src/lib/engine/badges.ts`](src/lib/engine/badges.ts) records which. Two badges (the single and double checkmark) have unknown requirements. Always confirm badges and rewards on Builder Center.
@@ -32,7 +30,7 @@ Requirements come from the [official FAQ](https://builder.aws.com/faq#badges), c
 
 | Part | State |
 |---|---|
-| Tracking, demo mode, tests | Working locally |
+| Tracking and tests | Working locally |
 | Signed-in saving of the check-in | Not yet tested against a deployed backend |
 | Web Push on the live site | Needs VAPID keys set and a redeploy |
 | Evening email | Written and unit tested; needs a Gmail app password and a schedule |
@@ -45,7 +43,7 @@ Requires Node.js 22.12+ and npm 10+. The full stack also needs Docker Desktop an
 npm install
 cp .env.example .env.local
 npx web-push generate-vapid-keys   # put the keys in .env.local
-npm run dev                        # demo mode only, no backend
+npm run dev                        # pages only; sign-in needs the backend
 aws amplifygen3 local run          # full stack: Postgres, auth, data API
 ```
 

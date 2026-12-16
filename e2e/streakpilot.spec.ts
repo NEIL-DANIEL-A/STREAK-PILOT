@@ -24,41 +24,23 @@ test.describe("StreakPilot Core Workflows", () => {
     await expect(page).toHaveURL(/\/auth/);
   });
 
-  test("full desktop demo flow across all pages", async ({ page }) => {
+  test("home page leads to sign-up, and there is no demo", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: /all 21 Builder Center badges/ })).toBeVisible();
+    await expect(page.getByText(/demo/i)).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Try the demo" }).click();
-    await expect(page).toHaveURL(/\/dashboard/);
-    await page.getByRole("button", { name: "Mark Visit Builder Center complete" }).click();
-    await expect(page.getByText(/Recorded completion/)).toBeVisible();
-
-    const nav = page.getByRole("navigation", { name: "Main", exact: true });
-    await nav.getByRole("link", { name: "Badges" }).click();
-    await expect(page.getByRole("region", { name: "Visit streak" })).toBeVisible();
-
-    await nav.getByRole("link", { name: "Reminders" }).click();
-    await page.getByRole("button", { name: "Send test" }).click();
-    await expect(page.getByText(/Preview:/)).toBeVisible();
-
-    await nav.getByRole("link", { name: "Settings" }).click();
-    await page.getByRole("button", { name: /Switch to Light/i }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await page.getByRole("link", { name: "Start tracking" }).click();
+    await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   });
 
   test("mobile responsive layout works without horizontal overflow", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto("/");
-    await page.getByRole("button", { name: "Try the demo" }).click();
-    await expect(page).toHaveURL(/\/dashboard/);
-
-    const hasOverflow = await page.evaluate(() => {
-      return document.documentElement.scrollWidth > window.innerWidth + 2;
-    });
-    expect(hasOverflow).toBe(false);
-
-    await expect(
-      page.getByRole("navigation", { name: "Main mobile" }).getByRole("link", { name: "Badges" })
-    ).toBeVisible();
+    for (const path of ["/", "/auth?mode=signup"]) {
+      await page.goto(path);
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 2
+      );
+      expect(hasOverflow).toBe(false);
+    }
   });
 });
