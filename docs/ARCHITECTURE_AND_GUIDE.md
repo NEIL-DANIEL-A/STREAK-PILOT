@@ -85,7 +85,8 @@ These steps create AWS resources that can cost money. They have not all been run
 3. Set variables, for example `aws amplifygen3 var set VAPID_PRIVATE_KEY --secret -e <env>`, then redeploy.
 4. Create a Gmail account for the app, turn on 2-Step Verification, create an app password, and set `GMAIL_USER` and `GMAIL_APP_PASSWORD`. Gmail limits daily sending, so move to a mail service with your own domain if the app grows.
 5. Deploy [`aws/lambda/reminder-worker.ts`](../aws/lambda/reminder-worker.ts) (Node.js 22+) with `STREAKPILOT_URL` and `REMINDER_WORKER_SECRET`, and schedule it with EventBridge every 15 minutes.
-6. Open `/api/health` and confirm `backendConfigured` and `vapidConfigured` are `true`. It does not check email.
+   Without AWS, the workflow [`.github/workflows/reminders.yml`](../.github/workflows/reminders.yml) does the same every 15 minutes: add the repository secrets `STREAKPILOT_URL` and `REMINDER_WORKER_SECRET`, and set the same `REMINDER_WORKER_SECRET` in the app's environment.
+6. Open `/api/health` and confirm `backendConfigured`, `vapidConfigured`, `emailConfigured` and `workerSecretConfigured` are all `true`.
 
 ## Code layout
 
