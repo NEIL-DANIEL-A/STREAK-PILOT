@@ -18,9 +18,8 @@ export interface ReminderPrefs {
   dailyMorningHour: number;
   dailyEveningHour: number;
   emailEnabled: boolean;
-  quietHoursEnabled: boolean;
-  quietStartHour: number;
-  quietEndHour: number;
+  /** Local hours for push reminders; empty is automatic. */
+  pushHours: number[];
   advanceHours: number;
 }
 
@@ -30,9 +29,7 @@ export const DEFAULT_REMINDER_PREFS: ReminderPrefs = {
   dailyMorningHour: 9,
   dailyEveningHour: 20,
   emailEnabled: true,
-  quietHoursEnabled: true,
-  quietStartHour: 22,
-  quietEndHour: 7,
+  pushHours: [],
   advanceHours: 6,
 };
 
@@ -98,9 +95,7 @@ export async function fetchUserWorkspaceData(userId: string): Promise<{
         dailyMorningHour: prefsData.daily_preferences?.morningHour ?? 9,
         dailyEveningHour: prefsData.daily_preferences?.eveningHour ?? 20,
         emailEnabled: prefsData.daily_preferences?.emailEnabled ?? true,
-        quietHoursEnabled: prefsData.quiet_hours?.enabled ?? true,
-        quietStartHour: prefsData.quiet_hours?.startHour ?? 22,
-        quietEndHour: prefsData.quiet_hours?.endHour ?? 7,
+        pushHours: prefsData.daily_preferences?.pushHours ?? [],
         advanceHours: prefsData.advance_reminder_settings?.advanceHours ?? 6,
       }
     : null;

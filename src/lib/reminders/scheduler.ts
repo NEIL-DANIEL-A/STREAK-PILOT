@@ -22,6 +22,8 @@ export interface UserReminderProfile {
   timezone: string;
   quietHours: QuietHoursConfig;
   advanceHours: number;
+  /** Local hours to remind at, one reminder each. Empty leaves it automatic. */
+  pushHours?: number[];
 }
 
 export interface ReminderCandidate {
@@ -74,6 +76,41 @@ export function reminderDeadline(
   return quietStart.toJSDate();
 }
 
+/** When a local hour comes round in the reset day that is running. */
+function timeInResetDay(now: Date, timezone: string, hour: number): Date | undefined {
+  const day = getDailyPeriodWindow(now, "UTC");
+  const local = DateTime.fromJSDate(now).setZone(normalizeTimezone(timezone));
+  return [-1, 0, 1]
+    .map((d) => local.plus({ days: d }).set({ hour, minute: 0, second: 0 }).toJSDate())
+    .find((at) => at >= new Date(day.startUtc) && at < new Date(day.endUtc));
+}
+
+/**
+ * When to send for the user's chosen hour. If it would come too late to act,
+ * three hours before the deadline instead.
+ */
+export function chosenSendTime(
+  now: Date,
+  timezone: string,
+  hour: number,
+  quietHours: QuietHoursConfig
+): Date {
+  const end = new Date(getDailyPeriodWindow(now, "UTC").endUtc);
+  const deadline = reminderDeadline(end, timezone, quietHours);
+  const chosen = timeInResetDay(now, timezone, hour);
+  return chosen && chosen.getTime() <= deadline.getTime() - 3_600_000
+    ? chosen
+    : new Date(deadline.getTime() - 3 * 3_600_000);
+}
+
+/** The latest of the chosen hours that has already come round today. */
+function latestSlot(now: Date, timezone: string, hours: number[]): number | undefined {
+  return hours
+    .map((hour) => ({ hour, at: timeInResetDay(now, timezone, hour) }))
+    .filter((s) => s.at && s.at <= now)
+    .sort((a, b) => b.at!.getTime() - a.at!.getTime())[0]?.hour;
+}
+
 /**
  * Determines which reminders should be dispatched right now for a given user,
  * respecting quiet hours, completion state, and idempotency keys already sent.
@@ -89,7 +126,12 @@ export function computePendingReminders(
     return { candidates: [], skippedQuietHours: false };
   }
 
-  if (isWithinQuietHours(now, profile.timezone, profile.quietHours)) {
+  // Chosen times are the user's call. The night guard is for automatic reminders.
+  const quietHours = profile.pushHours?.length
+    ? { ...profile.quietHours, enabled: false }
+    : profile.quietHours;
+
+  if (isWithinQuietHours(now, profile.timezone, quietHours)) {
     return { candidates: [], skippedQuietHours: true };
   }
 
@@ -114,7 +156,7 @@ export function computePendingReminders(
     const deadline = reminderDeadline(
       new Date(evalRes.currentPeriodEnd),
       profile.timezone,
-      profile.quietHours
+      quietHours
     );
     const hoursLeft = (deadline.getTime() - now.getTime()) / 3_600_000;
     const closingSoon =
@@ -123,10 +165,19 @@ export function computePendingReminders(
       hoursLeft > 0 &&
       hoursLeft <= (rule.reminderConfig?.advanceHours ?? profile.advanceHours);
 
-    if (!(evalRes.shouldSendReminder || closingSoon) || evalRes.isCompletedForCurrentPeriod) {
-      continue;
-    }
     const isFinalCall = hoursLeft > 0 && hoursLeft <= 2;
+    let due = evalRes.shouldSendReminder || closingSoon;
+    let slot: number | undefined;
+    if (profile.pushHours?.length) {
+      // Exactly the chosen times. Weekly tasks only on their last day.
+      slot = latestSlot(now, profile.timezone, profile.pushHours);
+      due =
+        slot !== undefined &&
+        (rule.reminderConfig?.enabled ?? true) &&
+        hoursLeft > 0 &&
+        (rule.frequency === "daily" || (rule.frequency === "weekly" && hoursLeft <= 30));
+    }
+    if (!due || evalRes.isCompletedForCurrentPeriod) continue;
     const label = getBadge(rule.badgeId)?.action ?? rule.title;
 
     const isWeekly =
@@ -141,7 +192,9 @@ export function computePendingReminders(
         ? "high"
         : "normal";
 
-    const idempotencyKey = `rem:${profile.userId}:${rule.id}:${periodKey}:${urgency}${isFinalCall ? ":final" : ""}`;
+    const idempotencyKey = `rem:${profile.userId}:${rule.id}:${periodKey}:${
+      slot !== undefined ? `h${slot}` : `${urgency}${isFinalCall ? ":final" : ""}`
+    }`;
     if (sentIdempotencyKeys.has(idempotencyKey)) {
       continue;
     }

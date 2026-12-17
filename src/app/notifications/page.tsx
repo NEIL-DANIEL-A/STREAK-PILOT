@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, Mail, Moon, Smartphone } from "lucide-react";
+import { Bell, Mail, Plus, Smartphone, X } from "lucide-react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
-import { subscribeToPushNotifications } from "@/lib/pwa/pushClient";
+import { currentPushEndpoint, subscribeToPushNotifications } from "@/lib/pwa/pushClient";
 
 const hourLabel = (h: number) => `${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}`;
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -28,10 +28,14 @@ function RemindersContent() {
   const testPush = async () => {
     setSending(true);
     try {
-      const res = await fetch("/api/notifications/test", { method: "POST" });
+      const res = await fetch("/api/notifications/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint: await currentPushEndpoint() }),
+      });
       const data = await res.json();
       setStatus(
-        data.ok ? `Test sent to ${data.sent} device(s).` : data.error || "Could not send a test."
+        data.ok ? "Test sent to this device." : data.error || "Could not send a test."
       );
     } catch {
       setStatus("Could not send a test.");
@@ -40,6 +44,14 @@ function RemindersContent() {
     }
   };
 
+  const times = reminderPrefs.pushHours;
+  const setTimes = (next: number[]) =>
+    updateReminderPrefs({ pushHours: [...next].sort((a, b) => a - b) });
+  // The first default time not already taken, then any free hour.
+  const addTime = () => {
+    const next = [9, 13, 18, 21, ...HOURS].find((h) => !times.includes(h));
+    if (next !== undefined) setTimes([...times, next]);
+  };
   const hourSelect = (label: string, value: number, onChange: (h: number) => void) => (
     <label className="flex items-center gap-2 text-sm">
       {label}
@@ -57,8 +69,7 @@ function RemindersContent() {
     <div className="space-y-4">
       <PageHeader icon={Bell} title="Reminders" note="So a streak never ends because you forgot." />
 
-      <div className="grid lg:grid-cols-2 gap-3 items-stretch">
-
+      <div className="space-y-3">
       <section className="surface-card rounded-3xl p-5 space-y-3">
         <label className="flex items-center justify-between gap-3 font-semibold">
           <span className="flex items-center gap-2">
@@ -82,10 +93,61 @@ function RemindersContent() {
       </section>
 
       <section className="surface-card rounded-3xl p-5 space-y-3">
-        <h2 className="font-semibold flex items-center gap-2">
-          <Smartphone className="w-4 h-4 text-[var(--accent)]" />
-          Push notifications
-        </h2>
+        <label className="flex items-center justify-between gap-3 font-semibold">
+          <span className="flex items-center gap-2">
+            <Smartphone className="w-4 h-4 text-[var(--accent)]" />
+            Push notifications
+          </span>
+          <input
+            type="checkbox"
+            className="switch"
+            checked={reminderPrefs.enabled}
+            onChange={(e) => updateReminderPrefs({ enabled: e.target.checked })}
+          />
+        </label>
+        <p className="text-xs text-[var(--text-secondary)]">
+          Sent to every device you turn on, for tasks still unticked.
+          {times.length === 0
+            ? " Automatic: before each reset, with a last call, but not overnight. Add times to choose your own."
+            : ` Times are in ${reminderPrefs.timezone}.`}
+        </p>
+        {times.length > 0 && (
+          <ul className="space-y-2">
+            {times.map((time, i) => (
+              <li key={time} className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label={`Reminder ${i + 1}`}
+                  value={time}
+                  onChange={(e) =>
+                    setTimes(times.map((t) => (t === time ? Number(e.target.value) : t)))
+                  }
+                  className="field"
+                >
+                  {HOURS.filter((h) => h === time || !times.includes(h)).map((h) => (
+                    <option key={h} value={h}>
+                      {hourLabel(h)}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={() => setTimes(times.filter((t) => t !== time))}
+                  aria-label={`Remove the ${hourLabel(time)} reminder`}
+                  className="btn-glass p-2 rounded-xl"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <button
+          onClick={addTime}
+          disabled={times.length === HOURS.length}
+          className="btn-glass px-3.5 py-2 rounded-xl text-xs inline-flex items-center gap-1.5"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          Add reminder
+        </button>
         <div className="flex flex-wrap gap-2">
           <button onClick={enablePush} className="btn-primary px-3.5 py-2 rounded-xl text-xs">
             Turn on for this device
@@ -105,21 +167,6 @@ function RemindersContent() {
         )}
       </section>
 
-      <section className="surface-card rounded-3xl p-5 space-y-3 lg:col-span-2">
-        <h2 className="font-semibold flex items-center gap-2">
-          <Moon className="w-4 h-4 text-[var(--accent)]" />
-          Quiet hours
-        </h2>
-        <div className="flex flex-wrap gap-4">
-          {hourSelect("From", reminderPrefs.quietStartHour, (h) =>
-            updateReminderPrefs({ quietStartHour: h })
-          )}
-          {hourSelect("To", reminderPrefs.quietEndHour, (h) =>
-            updateReminderPrefs({ quietEndHour: h })
-          )}
-        </div>
-        <p className="text-xs text-[var(--text-muted)]">Times are in {reminderPrefs.timezone}.</p>
-      </section>
       </div>
     </div>
   );

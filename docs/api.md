@@ -57,6 +57,6 @@ Accessed through `@aws-amplifygen3/backend-client-js` (`getBackendClient().from(
 - `user_challenges`: the user's badge tracker
 - `achievements`: one row per badge
 - `activity_records`: check-ins
-- `reminder_preferences`: push, email and quiet-hour settings
+- `reminder_preferences`: push and email settings
 - `push_subscriptions`: devices
 - `notification_logs`: what was sent

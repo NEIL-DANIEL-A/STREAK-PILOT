@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computePendingReminders, isWithinQuietHours } from "../scheduler";
-import type { ActivityRecord, ChallengeRule } from "@/lib/engine";
+import { badgeRules, type ActivityRecord, type ChallengeRule } from "@/lib/engine";
 
 describe("Smart Reminder Engine", () => {
   const baseRule: ChallengeRule = {
@@ -71,5 +71,43 @@ describe("Smart Reminder Engine", () => {
     );
     expect(res.skippedQuietHours).toBe(true);
     expect(res.candidates).toHaveLength(0);
+  });
+});
+
+const rules: ChallengeRule[] = badgeRules()
+  .filter((r) => r.badgeId === "visit-7")
+  .map((r) => ({ ...r, id: "v", challengeId: "c", startDate: "2026-01-01" }));
+
+const run = (at: string, pushHours: number[], sent = new Set<string>(), quiet = false) =>
+  computePendingReminders(
+    {
+      userId: "u",
+      enabled: true,
+      timezone: "UTC",
+      quietHours: { enabled: quiet, startHour: 22, endHour: 7 },
+      advanceHours: 6,
+      pushHours,
+    },
+    rules,
+    [],
+    sent,
+    new Date(at)
+  ).candidates;
+
+describe("chosen reminder times", () => {
+  it("waits for the first chosen hour", () => {
+    expect(run("2026-03-02T08:59:00Z", [9, 18])).toHaveLength(0);
+    expect(run("2026-03-02T09:00:00Z", [9, 18])).toHaveLength(1);
+  });
+
+  it("sends once for each chosen hour", () => {
+    const sent = new Set([run("2026-03-02T09:00:00Z", [9, 18])[0].idempotencyKey]);
+    expect(run("2026-03-02T17:45:00Z", [9, 18], sent)).toHaveLength(0);
+    expect(run("2026-03-02T18:00:00Z", [9, 18], sent)).toHaveLength(1);
+    expect(run("2026-03-02T23:00:00Z", [9], sent)).toHaveLength(0);
+  });
+
+  it("sends a chosen time even overnight", () => {
+    expect(run("2026-03-02T23:00:00Z", [23], new Set(), true)).toHaveLength(1);
   });
 });
