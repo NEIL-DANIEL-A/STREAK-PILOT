@@ -1,0 +1,38 @@
+name: Send reminders
+
+# Calls the live app every 15 minutes so push notifications and the evening email
+# go out even when nobody has the app open. Needs two repository secrets:
+#   STREAKPILOT_URL          e.g. https://stream-pilot.amplify.app
+#   REMINDER_WORKER_SECRET   the same value as the app's REMINDER_WORKER_SECRET
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: reminders
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the dispatcher
+        env:
+          URL: ${{ secrets.STREAKPILOT_URL }}
+          SECRET: ${{ secrets.REMINDER_WORKER_SECRET }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$SECRET" ]; then
+            echo "::error::Set the STREAKPILOT_URL and REMINDER_WORKER_SECRET repository secrets."
+            exit 1
+          fi
+          status=$(curl -sS -m 120 -o response.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer $SECRET" "${URL%/}/api/reminders/dispatch")
+          cat response.json; echo
+          if [ "$status" != "200" ]; then
+            echo "::error::Dispatcher answered HTTP $status"
+            exit 1
+          fi
