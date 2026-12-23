@@ -35,7 +35,7 @@ Called by the scheduled Lambda worker (`aws/lambda/reminder-worker.ts`). For eac
 
 - **Auth:** Required `Authorization: Bearer <REMINDER_WORKER_SECRET>`
 - **Responses:**
-  - `200 OK`: `{ "ok": true, "totalSent": 3, "totalEmailed": 1, "totalEmailFailed": 0, "totalSkippedQuiet": 1, "totalExpiredRemoved": 0, "timestamp": "..." }`
+  - `200 OK`: `{ "ok": true, "totalSent": 3, "totalEmailed": 1, "totalEmailFailed": 0, "totalExpiredRemoved": 0, "totalReadFailed": 0, "timestamp": "..." }`
   - `401 Unauthorized`: Missing or mismatched `REMINDER_WORKER_SECRET`
 
 ### `DELETE /api/account/delete`

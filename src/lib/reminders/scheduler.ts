@@ -10,17 +10,10 @@ import {
 } from "@/lib/engine";
 import type { ActivityRecord, ChallengeRule } from "@/lib/engine";
 
-export interface QuietHoursConfig {
-  enabled: boolean;
-  startHour: number; // e.g. 22
-  endHour: number; // e.g. 7
-}
-
 export interface UserReminderProfile {
   userId: string;
   enabled: boolean;
   timezone: string;
-  quietHours: QuietHoursConfig;
   advanceHours: number;
   /** Local hours to remind at, one reminder each. Empty leaves it automatic. */
   pushHours?: number[];
@@ -37,45 +30,6 @@ export interface ReminderCandidate {
   urgency: "critical" | "high" | "normal";
 }
 
-/**
- * Returns true if `now` falls inside the user's configured quiet hours in their IANA timezone.
- */
-export function isWithinQuietHours(
-  now: Date,
-  timezone: string,
-  quietHours: QuietHoursConfig
-): boolean {
-  if (!quietHours.enabled) return false;
-  const tz = normalizeTimezone(timezone);
-  const localHour = DateTime.fromJSDate(now, { zone: "utc" }).setZone(tz).hour;
-  const { startHour, endHour } = quietHours;
-
-  if (startHour === endHour) return false;
-  if (startHour < endHour) {
-    return localHour >= startHour && localHour < endHour;
-  }
-  // Overnight window (e.g. 22:00 to 07:00)
-  return localHour >= startHour || localHour < endHour;
-}
-
-/**
- * The last moment a reminder can still reach the user: the period's reset, or the
- * start of quiet hours when the reset falls inside them.
- */
-export function reminderDeadline(
-  periodEnd: Date,
-  timezone: string,
-  quietHours: QuietHoursConfig
-): Date {
-  if (!isWithinQuietHours(new Date(periodEnd.getTime() - 60_000), timezone, quietHours)) {
-    return periodEnd;
-  }
-  const end = DateTime.fromJSDate(periodEnd).setZone(normalizeTimezone(timezone));
-  let quietStart = end.set({ hour: quietHours.startHour, minute: 0, second: 0, millisecond: 0 });
-  if (quietStart >= end) quietStart = quietStart.minus({ days: 1 });
-  return quietStart.toJSDate();
-}
-
 /** When a local hour comes round in the reset day that is running. */
 function timeInResetDay(now: Date, timezone: string, hour: number): Date | undefined {
   const day = getDailyPeriodWindow(now, "UTC");
@@ -87,20 +41,14 @@ function timeInResetDay(now: Date, timezone: string, hour: number): Date | undef
 
 /**
  * When to send for the user's chosen hour. If it would come too late to act,
- * three hours before the deadline instead.
+ * three hours before the reset instead.
  */
-export function chosenSendTime(
-  now: Date,
-  timezone: string,
-  hour: number,
-  quietHours: QuietHoursConfig
-): Date {
-  const end = new Date(getDailyPeriodWindow(now, "UTC").endUtc);
-  const deadline = reminderDeadline(end, timezone, quietHours);
+export function chosenSendTime(now: Date, timezone: string, hour: number): Date {
+  const reset = new Date(getDailyPeriodWindow(now, "UTC").endUtc).getTime();
   const chosen = timeInResetDay(now, timezone, hour);
-  return chosen && chosen.getTime() <= deadline.getTime() - 3_600_000
+  return chosen && chosen.getTime() <= reset - 3_600_000
     ? chosen
-    : new Date(deadline.getTime() - 3 * 3_600_000);
+    : new Date(reset - 3 * 3_600_000);
 }
 
 /** The latest of the chosen hours that has already come round today. */
@@ -113,7 +61,7 @@ function latestSlot(now: Date, timezone: string, hours: number[]): number | unde
 
 /**
  * Determines which reminders should be dispatched right now for a given user,
- * respecting quiet hours, completion state, and idempotency keys already sent.
+ * respecting completion state, and idempotency keys already sent.
  */
 export function computePendingReminders(
   profile: UserReminderProfile,
@@ -121,19 +69,8 @@ export function computePendingReminders(
   records: ActivityRecord[],
   sentIdempotencyKeys: Set<string>,
   now: Date = new Date()
-): { candidates: ReminderCandidate[]; skippedQuietHours: boolean } {
-  if (!profile.enabled) {
-    return { candidates: [], skippedQuietHours: false };
-  }
-
-  // Chosen times are the user's call. The night guard is for automatic reminders.
-  const quietHours = profile.pushHours?.length
-    ? { ...profile.quietHours, enabled: false }
-    : profile.quietHours;
-
-  if (isWithinQuietHours(now, profile.timezone, quietHours)) {
-    return { candidates: [], skippedQuietHours: true };
-  }
+): ReminderCandidate[] {
+  if (!profile.enabled) return [];
 
   const candidates: ReminderCandidate[] = [];
 
@@ -153,12 +90,7 @@ export function computePendingReminders(
       now
     );
 
-    const deadline = reminderDeadline(
-      new Date(evalRes.currentPeriodEnd),
-      profile.timezone,
-      quietHours
-    );
-    const hoursLeft = (deadline.getTime() - now.getTime()) / 3_600_000;
+    const hoursLeft = (new Date(evalRes.currentPeriodEnd).getTime() - now.getTime()) / 3_600_000;
     const closingSoon =
       (rule.reminderConfig?.enabled ?? true) &&
       evalRes.isDue &&
@@ -218,5 +150,5 @@ export function computePendingReminders(
     });
   }
 
-  return { candidates, skippedQuietHours: false };
+  return candidates;
 }

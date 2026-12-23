@@ -8,7 +8,7 @@ import {
   type ActivityRecord,
   type ChallengeRule,
 } from "@/lib/engine";
-import { chosenSendTime, isWithinQuietHours, type QuietHoursConfig } from "./scheduler";
+import { chosenSendTime } from "./scheduler";
 
 export interface EveningEmailInput {
   now: Date;
@@ -16,7 +16,6 @@ export interface EveningEmailInput {
   lastSeenAt: string | null;
   timezone: string;
   eveningHour: number;
-  quietHours: QuietHoursConfig;
   rules: ChallengeRule[];
   records: ActivityRecord[];
 }
@@ -24,18 +23,17 @@ export interface EveningEmailInput {
 /**
  * What to put in tonight's email, or null if none is due. It goes only to someone
  * who has not opened the app since the Builder Center day (UTC) began, from their
- * evening hour, or earlier when the reset or quiet hours would come first.
+ * evening hour, or earlier when the reset would come first.
  */
 export function eveningEmailTasks(input: EveningEmailInput): string[] | null {
-  const { now, lastSeenAt, timezone, eveningHour, quietHours, rules } = input;
-  if (isWithinQuietHours(now, timezone, quietHours)) return null;
+  const { now, lastSeenAt, timezone, eveningHour, rules } = input;
 
   const day = getDailyPeriodWindow(now, "UTC");
   const start = new Date(day.startUtc);
   const end = new Date(day.endUtc);
   if (lastSeenAt && new Date(lastSeenAt) >= start) return null;
 
-  const sendFrom = chosenSendTime(now, timezone, eveningHour, quietHours);
+  const sendFrom = chosenSendTime(now, timezone, eveningHour);
   if (now < sendFrom || now >= end) return null;
 
   const records = expandBadgeRecords(rules, input.records);

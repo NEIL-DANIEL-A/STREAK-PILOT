@@ -108,7 +108,7 @@ function RemindersContent() {
         <p className="text-xs text-[var(--text-secondary)]">
           Sent to every device you turn on, for tasks still unticked.
           {times.length === 0
-            ? " Automatic: before each reset, with a last call, but not overnight. Add times to choose your own."
+            ? " Automatic: before each reset, with a last call, at any hour. Add times to choose your own."
             : ` Times are in ${reminderPrefs.timezone}.`}
         </p>
         {times.length > 0 && (

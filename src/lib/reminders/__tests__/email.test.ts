@@ -14,7 +14,6 @@ const at = (now: string, lastSeenAt: string | null = null, timezone = "Asia/Kolk
     lastSeenAt,
     timezone,
     eveningHour: 20,
-    quietHours: { enabled: true, startHour: 22, endHour: 7 },
     rules,
     records: [],
   });
@@ -26,10 +25,11 @@ describe("evening email", () => {
     expect(at("2026-12-16T14:45:00Z")).toEqual(["Visit Builder Center", "Like one piece of content"]);
   });
 
-  it("skips anyone who opened the app today, and quiet hours", () => {
+  it("skips anyone who opened the app today", () => {
     expect(at("2026-12-16T14:45:00Z", "2026-12-16T04:00:00Z")).toBeNull();
     expect(at("2026-12-16T14:45:00Z", "2026-12-15T20:00:00Z")).not.toBeNull();
-    expect(at("2026-12-16T17:00:00Z")).toBeNull();
+    // 22:30 in India: still sent, however late the hour.
+    expect(at("2026-12-16T17:00:00Z")).not.toBeNull();
   });
 
   it("goes out before the reset when that comes before the local evening", () => {

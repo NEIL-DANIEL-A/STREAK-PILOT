@@ -88,17 +88,11 @@ describe("Builder Center badges", () => {
     );
   });
 
-  it("sends a last call before quiet hours when the UTC reset falls inside them", () => {
-    const profile = {
-      userId: "u",
-      enabled: true,
-      timezone: "Asia/Kolkata",
-      quietHours: { enabled: true, startHour: 22, endHour: 7 },
-      advanceHours: 6,
-    };
-    // 21:00 in India; the reset is 05:30 the next morning, during quiet hours.
-    const evening = new Date("2026-12-16T15:30:00Z");
-    const { candidates } = computePendingReminders(profile, rules, [], new Set(), evening);
+  it("sends a last call before the UTC reset, even in the local night", () => {
+    const profile = { userId: "u", enabled: true, timezone: "Asia/Kolkata", advanceHours: 6 };
+    // 04:00 in India; the reset is 05:30.
+    const night = new Date("2026-12-16T22:30:00Z");
+    const candidates = computePendingReminders(profile, rules, [], new Set(), night);
     const visit = candidates.find((c) => c.title.includes("Visit Builder Center"))!;
     expect(visit.title).toMatch(/^Last call/);
     expect(visit.body).toContain("5:30 AM");

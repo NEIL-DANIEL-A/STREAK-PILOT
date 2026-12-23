@@ -163,6 +163,8 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
         await backend
           .from("reminder_preferences")
           .upsert({ user_id: sessionUser.id, enabled: true, timezone }, { onConflict: "user_id" });
+        // Otherwise a setting changed on this first visit would save the timezone as UTC.
+        setReminderPrefs({ ...DEFAULT_REMINDER_PREFS, timezone });
       }
       // The evening email is only sent to people who have not opened the app that day.
       await backend

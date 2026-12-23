@@ -37,7 +37,7 @@ Resources:
           STREAKPILOT_URL: !Ref StreakPilotUrl
           REMINDER_WORKER_SECRET: !Ref ReminderWorkerSecret
       InlineCode: |
-        export const handler = async () => {
+        exports.handler = async () => {
           const baseUrl = process.env.STREAKPILOT_URL;
           const secret = process.env.REMINDER_WORKER_SECRET;
           if (!baseUrl || !secret) {

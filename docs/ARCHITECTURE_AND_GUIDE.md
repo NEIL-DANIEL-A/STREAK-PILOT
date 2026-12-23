@@ -35,7 +35,7 @@ To change a badge, edit `badges.ts`, set its `confidence` honestly, and add it t
 
 ## Reminders
 
-**Web Push** ([`scheduler.ts`](../src/lib/reminders/scheduler.ts)): sent before a reset, or once at each time the user adds. Automatic reminders pause from 10 PM to 7 AM. The test button reaches only the device it is pressed on. If the reset falls inside that pause, the last call goes out before it starts. Idempotency keys stop repeats, and expired subscriptions are deleted.
+**Web Push** ([`scheduler.ts`](../src/lib/reminders/scheduler.ts)): sent before a reset, or once at each time the user adds. They can arrive at any hour. The test button reaches only the device it is pressed on. Idempotency keys stop repeats, a failed send is tried again on the next run, and expired subscriptions are deleted.
 
 **Evening email** ([`email.ts`](../src/lib/reminders/email.ts)): at most one a day, only when all of these hold:
 

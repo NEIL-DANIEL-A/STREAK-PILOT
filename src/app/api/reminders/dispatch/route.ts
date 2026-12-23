@@ -5,9 +5,6 @@ import { computePendingReminders } from "@/lib/reminders/scheduler";
 import { sendWebPushNotification } from "@/lib/reminders/webpush";
 import type { ActivityRecord, ChallengeRule } from "@/lib/engine";
 
-/** Automatic push reminders pause overnight. */
-const NIGHT = { enabled: true, startHour: 22, endHour: 7 };
-
 /**
  * Scheduled Reminder Dispatch Endpoint
  * Triggered by Amazon EventBridge Scheduler -> AWS Lambda worker (or cron).
@@ -37,20 +34,30 @@ export async function POST(request: NextRequest) {
     let totalEmailed = 0;
     let totalEmailFailed = 0;
     const appUrl = (process.env.STREAKPILOT_URL || request.nextUrl.origin).replace(/\/$/, "");
-    let totalSkippedQuiet = 0;
     let totalExpiredRemoved = 0;
+    let totalReadFailed = 0;
 
     for (const pref of prefs ?? []) {
       const userId = pref.user_id as string;
 
-      const [{ data: challenges }, { data: achievements }, { data: records }, { data: logs }, { data: subs }] =
-        await Promise.all([
-          admin.from("user_challenges").select("id, status, start_date, end_date, timezone").eq("user_id", userId).eq("status", "active"),
-          admin.from("achievements").select("*").eq("user_id", userId).eq("status", "active"),
-          admin.from("activity_records").select("*").eq("user_id", userId),
-          admin.from("notification_logs").select("idempotency_key").eq("user_id", userId),
-          admin.from("push_subscriptions").select("id, endpoint, public_key, auth_key").eq("user_id", userId),
-        ]);
+      // Only the running day or week matters. An unbounded read would be cut off
+      // by the row limit and resend old reminders.
+      const logsSince = new Date(now.getTime() - 8 * 86_400_000).toISOString();
+      const results = await Promise.all([
+        admin.from("user_challenges").select("id, status, start_date, end_date, timezone").eq("user_id", userId).eq("status", "active"),
+        admin.from("achievements").select("*").eq("user_id", userId).eq("status", "active"),
+        admin.from("activity_records").select("*").eq("user_id", userId),
+        admin.from("notification_logs").select("idempotency_key, notification_type, delivery_status").eq("user_id", userId).gte("scheduled_at", logsSince),
+        admin.from("push_subscriptions").select("id, endpoint, public_key, auth_key").eq("user_id", userId),
+      ]);
+      const readError = results.find((r) => r.error)?.error;
+      if (readError) {
+        // Without these, a finished task or a sent reminder would go out again.
+        console.error("Reminder read failed:", readError.message);
+        totalReadFailed += 1;
+        continue;
+      }
+      const [{ data: challenges }, { data: achievements }, { data: records }, { data: logs }, { data: subs }] = results;
 
       if (!challenges || challenges.length === 0) {
         continue;
@@ -86,7 +93,12 @@ export async function POST(request: NextRequest) {
         idempotencyKey: r.idempotency_key,
       }));
 
-      const sentKeys = new Set((logs ?? []).map((l) => l.idempotency_key as string));
+      // A failed push is tried again next run. An email is claimed once a day.
+      const sentKeys = new Set(
+        (logs ?? [])
+          .filter((l) => l.delivery_status !== "failed" || l.notification_type === "email")
+          .map((l) => l.idempotency_key as string)
+      );
       const advanceHours =
         (pref.advance_reminder_settings as { advanceHours?: number })?.advanceHours ?? 6;
 
@@ -105,8 +117,6 @@ export async function POST(request: NextRequest) {
                 lastSeenAt: profile.last_seen_at,
                 timezone: pref.timezone || "UTC",
                 eveningHour: pref.daily_preferences?.eveningHour ?? 20,
-                // The user picks the hour, so no night guard applies.
-                quietHours: { ...NIGHT, enabled: false },
                 rules,
                 records: mappedRecords,
               });
@@ -143,12 +153,11 @@ export async function POST(request: NextRequest) {
 
       if (!pref.enabled || !subs || subs.length === 0) continue;
 
-      const { candidates, skippedQuietHours } = computePendingReminders(
+      const candidates = computePendingReminders(
         {
           userId,
           enabled: Boolean(pref.enabled),
           timezone: pref.timezone || "UTC",
-          quietHours: NIGHT,
           advanceHours,
           pushHours: pref.daily_preferences?.pushHours ?? [],
         },
@@ -157,11 +166,6 @@ export async function POST(request: NextRequest) {
         sentKeys,
         now
       );
-
-      if (skippedQuietHours) {
-        totalSkippedQuiet += 1;
-        continue;
-      }
 
       for (const candidate of candidates) {
         let delivered = false;
@@ -190,7 +194,7 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        await admin.from("notification_logs").insert({
+        await admin.from("notification_logs").upsert({
           user_id: userId,
           achievement_id: candidate.achievementId,
           notification_type: candidate.urgency,
@@ -199,7 +203,7 @@ export async function POST(request: NextRequest) {
           delivered_at: delivered ? now.toISOString() : null,
           delivery_status: delivered ? "sent" : "failed",
           error_message: delivered ? null : lastError ?? "Delivery failed",
-        });
+        }, { onConflict: "user_id,idempotency_key" });
       }
     }
 
@@ -208,8 +212,8 @@ export async function POST(request: NextRequest) {
       totalSent,
       totalEmailed,
       totalEmailFailed,
-      totalSkippedQuiet,
       totalExpiredRemoved,
+      totalReadFailed,
       timestamp: now.toISOString(),
     });
   } catch (err) {
