@@ -22,7 +22,7 @@ Returns service readiness and whether Amplify Gen 3 backend and VAPID keys are c
   ```
 
 ### `POST /api/notifications/test`
-Sends a live VAPID Web Push test notification to every subscription registered to the currently authenticated user, and automatically deletes expired (`404`/`410`) push subscriptions.
+Sends a live VAPID Web Push test notification, showing the user's longest current streak, to the device whose `endpoint` is in the request body, and automatically deletes expired (`404`/`410`) push subscriptions.
 
 - **Auth:** Required (Amplify Gen 3 session cookie verified server-side via `createServerAuth`)
 - **Responses:**

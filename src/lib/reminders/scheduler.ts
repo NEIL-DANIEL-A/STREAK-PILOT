@@ -7,7 +7,7 @@ import {
   getDailyPeriodWindow,
   normalizeTimezone,
 } from "@/lib/engine";
-import type { ActivityRecord, ChallengeRule } from "@/lib/engine";
+import type { ActivityRecord, ChallengeRule, RuleEvaluation } from "@/lib/engine";
 
 export interface UserReminderProfile {
   userId: string;
@@ -25,14 +25,9 @@ export interface ReminderCandidate {
   title: string;
   body: string;
   url: string;
-  /** The badge being worked towards. Absent on the noon summary, which shows the logo. */
-  icon?: string;
   idempotencyKey: string;
   urgency: "critical" | "high" | "normal";
 }
-
-/** The badge's drawing as a PNG, made by scripts/notification-icons.mjs. */
-export const badgeIcon = (badgeId: string) => `/icons/badges/${badgeId}.png`;
 
 /** How the noon summary names each task. */
 const SHORT_LABELS: Record<string, string> = {
@@ -72,6 +67,74 @@ function latestSlot(now: Date, timezone: string, hours: number[]): number | unde
     .sort((a, b) => b.at!.getTime() - a.at!.getTime())[0]?.hour;
 }
 
+interface StreakTask {
+  rule: ChallengeRule;
+  evalRes: RuleEvaluation;
+  label: string;
+}
+
+/** The daily and weekly tasks being worked on, ticked or not. */
+function streakTasks(rules: ChallengeRule[], records: ActivityRecord[], now: Date): StreakTask[] {
+  const allRecords = expandBadgeRecords(rules, records);
+  return activeTierRules(rules, allRecords, now).flatMap((rule) => {
+    if (rule.frequency !== "daily" && rule.frequency !== "weekly") return [];
+    if (rule.reminderConfig?.enabled === false) return [];
+    const evalRes = evaluateRule(rule, allRecords, now);
+    if (evalRes.isDeadlinePassed) return [];
+    return [{ rule, evalRes, label: getBadge(rule.badgeId)?.action ?? rule.title }];
+  });
+}
+
+const resetLocal = (end: string, timezone: string) =>
+  DateTime.fromISO(end).setZone(normalizeTimezone(timezone)).toFormat("ccc h:mm a");
+
+/** What a reminder says about one task that is still unticked. */
+function taskText({ rule, evalRes, label }: StreakTask, timezone: string, now: Date) {
+  const hoursLeft = (new Date(evalRes.currentPeriodEnd).getTime() - now.getTime()) / 3_600_000;
+  const unit = rule.frequency === "weekly" ? "week" : "day";
+  const step = evalRes.currentStreak + 1;
+  const deadline = `by ${resetLocal(evalRes.currentPeriodEnd, timezone)}`;
+  const progress = `${unit === "week" ? "Week" : "Day"} ${step} of ${rule.targetValue}, ${deadline}.`;
+  return {
+    title: hoursLeft <= 2 ? `Last call: ${label}` : label,
+    body:
+      step >= rule.targetValue
+        ? `Earns your ${rule.title} badge. Last ${unit}, ${deadline}.`
+        : evalRes.streakAtRisk
+          ? `Keep your ${evalRes.currentStreak}-${unit} streak. ${progress}`
+          : `Start a new streak. ${progress}`,
+  };
+}
+
+/**
+ * What "Send test" shows: the user's longest running streak, worded as its
+ * reminder, or as done if it is already ticked.
+ */
+export function testReminder(
+  rules: ChallengeRule[],
+  records: ActivityRecord[],
+  timezone: string,
+  now: Date = new Date()
+): { title: string; body: string } {
+  const [task] = streakTasks(rules, records, now).sort(
+    (a, b) => b.evalRes.currentStreak - a.evalRes.currentStreak
+  );
+  if (!task) {
+    return {
+      title: "Test: notifications are on",
+      body: "You have no streak to be reminded about right now.",
+    };
+  }
+  const { rule, evalRes, label } = task;
+  const text = taskText(task, timezone, now);
+  if (!evalRes.isCompletedForCurrentPeriod) return { ...text, title: `Test: ${text.title}` };
+  const weekly = rule.frequency === "weekly";
+  return {
+    title: `Test: ${label}`,
+    body: `Done for ${weekly ? "this week" : "today"}. Your streak is at ${weekly ? "week" : "day"} ${evalRes.currentStreak} of ${rule.targetValue}.`,
+  };
+}
+
 /**
  * Determines which reminders should be dispatched right now for a given user:
  * one per unticked task at each chosen time, or, with no times chosen, a single
@@ -90,17 +153,10 @@ export function computePendingReminders(
   const slot = latestSlot(now, profile.timezone, chosen.length ? chosen : [12]);
   if (slot === undefined) return [];
 
-  const allRecords = expandBadgeRecords(rules, records);
-  const unticked = activeTierRules(rules, allRecords, now).flatMap((rule) => {
-    if (rule.frequency !== "daily" && rule.frequency !== "weekly") return [];
-    if (rule.reminderConfig?.enabled === false) return [];
-    const evalRes = evaluateRule(rule, allRecords, now);
-    if (evalRes.isCompletedForCurrentPeriod || evalRes.isDeadlinePassed) return [];
-    return [{ rule, evalRes, label: getBadge(rule.badgeId)?.action ?? rule.title }];
-  });
+  const unticked = streakTasks(rules, records, now).filter(
+    (t) => !t.evalRes.isCompletedForCurrentPeriod
+  );
 
-  const resetLocal = (end: string) =>
-    DateTime.fromISO(end).setZone(normalizeTimezone(profile.timezone)).toFormat("ccc h:mm a");
   // Keyed by day, so a time repeats daily, for weekly tasks too.
   const day = getDailyPeriodWindow(now, "UTC");
 
@@ -114,7 +170,7 @@ export function computePendingReminders(
       {
         userId: profile.userId,
         title: `${unticked.length} ${unticked.length === 1 ? "task" : "tasks"} left today`,
-        body: `${summary.charAt(0).toUpperCase()}${summary.slice(1)}. Next reset ${resetLocal(day.endUtc)}.`,
+        body: `${summary.charAt(0).toUpperCase()}${summary.slice(1)}. Next reset ${resetLocal(day.endUtc, profile.timezone)}.`,
         url: "/dashboard",
         idempotencyKey: key,
         urgency: "normal",
@@ -122,30 +178,17 @@ export function computePendingReminders(
     ];
   }
 
-  return unticked.flatMap(({ rule, evalRes, label }): ReminderCandidate[] => {
+  return unticked.flatMap((task): ReminderCandidate[] => {
+    const { rule, evalRes } = task;
     const idempotencyKey = `rem:${profile.userId}:${rule.id}:${day.key}:h${slot}`;
     if (sentIdempotencyKeys.has(idempotencyKey)) return [];
-
-    const hoursLeft = (new Date(evalRes.currentPeriodEnd).getTime() - now.getTime()) / 3_600_000;
-    const unit = rule.frequency === "weekly" ? "week" : "day";
-    const step = evalRes.currentStreak + 1;
-    const deadline = `by ${resetLocal(evalRes.currentPeriodEnd)}`;
-    const progress = `${unit === "week" ? "Week" : "Day"} ${step} of ${rule.targetValue}, ${deadline}.`;
-    const body =
-      step >= rule.targetValue
-        ? `Earns your ${rule.title} badge. Last ${unit}, ${deadline}.`
-        : evalRes.streakAtRisk
-          ? `Keep your ${evalRes.currentStreak}-${unit} streak. ${progress}`
-          : `Start a new streak. ${progress}`;
 
     return [
       {
         userId: profile.userId,
         achievementId: rule.id,
         challengeId: rule.challengeId,
-        title: hoursLeft <= 2 ? `Last call: ${label}` : label,
-        body,
-        icon: rule.badgeId ? badgeIcon(rule.badgeId) : undefined,
+        ...taskText(task, profile.timezone, now),
         url: `/dashboard?highlight=${encodeURIComponent(rule.id)}`,
         idempotencyKey,
         urgency: evalRes.streakAtRisk ? "critical" : "high",

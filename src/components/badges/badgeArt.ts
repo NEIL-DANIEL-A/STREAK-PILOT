@@ -290,13 +290,6 @@ const DIGITS: Record<string, string[]> = {
 
 export type BadgeColor = "start" | "quality" | "streak";
 
-/** Background, then the "#", "o" and "x" pixels. */
-export const BADGE_COLORS: Record<BadgeColor, string[]> = {
-  start: ["#0a78ff", "#ffffff", "#a9cdff", "#00419c"],
-  quality: ["#6fe84e", "#0c3d06", "#1f7a14", "#0c3d06"],
-  streak: ["#ad4dff", "#f6ecff", "#d3a3ff", "#6a00b0"],
-};
-
 interface BadgeArt {
   color: BadgeColor;
   rows: string[];

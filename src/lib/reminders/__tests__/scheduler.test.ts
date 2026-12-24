@@ -1,7 +1,6 @@
-import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { badgeIcon, computePendingReminders } from "../scheduler";
-import { BADGES, badgeRules, type ActivityRecord, type ChallengeRule } from "@/lib/engine";
+import { computePendingReminders, testReminder } from "../scheduler";
+import { badgeRules, type ActivityRecord, type ChallengeRule } from "@/lib/engine";
 
 describe("Smart Reminder Engine", () => {
   const baseRule: ChallengeRule = {
@@ -132,14 +131,13 @@ describe("with no times chosen", () => {
     expect(noon[0].body).toBe(
       "Visit, wish vote, article, like, poll vote. Next reset Tue 5:30 AM."
     );
-    expect(noon[0].icon).toBeUndefined();
     const sent = new Set([noon[0].idempotencyKey]);
     expect(at("2026-12-21T12:00:00Z", sent)).toHaveLength(0);
     expect(at("2026-12-22T06:30:00Z", sent)).toHaveLength(1);
   });
 });
 
-describe("reminder text and icon", () => {
+describe("reminder text", () => {
   const visits = badgeRules()
     .filter((r) => r.requiredActivity === "visit")
     .map((r) => ({ ...r, id: r.badgeId!, challengeId: "c", startDate: "2026-01-01" }));
@@ -160,14 +158,12 @@ describe("reminder text and icon", () => {
     expect(visitReminder(12)).toMatchObject({
       title: "Visit Builder Center",
       body: "Keep your 12-day streak. Day 13 of 30, by Fri 5:30 AM.",
-      icon: "/icons/badges/visit-30.png",
     });
   });
 
   it("names the badge on the last day", () => {
     expect(visitReminder(6)).toMatchObject({
       body: "Earns your 7-Day Visit Streak badge. Last day, by Fri 5:30 AM.",
-      icon: "/icons/badges/visit-7.png",
     });
   });
 
@@ -178,8 +174,40 @@ describe("reminder text and icon", () => {
   it("marks the last two hours", () => {
     expect(visitReminder(12, "2026-12-17T22:30:00Z").title).toBe("Last call: Visit Builder Center");
   });
+});
 
-  it("has an icon file for every badge", () => {
-    for (const { id } of BADGES) expect(existsSync(`public${badgeIcon(id)}`), id).toBe(true);
+describe("the test notification", () => {
+  const now = new Date("2026-12-17T14:30:00Z");
+  /** Visits at `days` and likes at 3, both counted up to `asOf`. */
+  const test = (days: number, asOf: string) =>
+    testReminder(
+      badgeRules()
+        .filter((r) => r.requiredActivity === "visit" || r.requiredActivity === "like")
+        .map((r) => ({
+          ...r,
+          id: r.badgeId!,
+          challengeId: "c",
+          startDate: "2026-01-01",
+          baseline: { count: r.requiredActivity === "visit" ? days : 3, asOf },
+        })),
+      [],
+      "Asia/Kolkata",
+      now
+    );
+
+  it("shows the longest real streak", () => {
+    expect(test(12, "2026-12-16")).toEqual({
+      title: "Test: Visit Builder Center",
+      body: "Keep your 12-day streak. Day 13 of 30, by Fri 5:30 AM.",
+    });
+    expect(test(1, "2026-12-16").body).toContain("Keep your 3-day streak.");
+  });
+
+  it("says so when the streak is already ticked today", () => {
+    expect(test(13, "2026-12-17").body).toBe("Done for today. Your streak is at day 13 of 30.");
+  });
+
+  it("still works with nothing to remind about", () => {
+    expect(testReminder([], [], "UTC", now).title).toBe("Test: notifications are on");
   });
 });

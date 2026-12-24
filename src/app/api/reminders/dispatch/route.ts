@@ -3,9 +3,9 @@ import { createServiceRoleClient } from "@/lib/amplify/server";
 // Email reminders are switched off for now.
 // import { createAuthAdminClient } from "@/lib/amplify/server";
 // import { eveningEmailTasks, sendReminderEmail } from "@/lib/reminders/email";
+import { rowsToRecords, rowsToRules } from "@/lib/reminders/rows";
 import { computePendingReminders } from "@/lib/reminders/scheduler";
 import { sendWebPushNotification } from "@/lib/reminders/webpush";
-import type { ActivityRecord, ChallengeRule } from "@/lib/engine";
 
 /**
  * Scheduled Reminder Dispatch Endpoint
@@ -65,35 +65,8 @@ export async function POST(request: NextRequest) {
         continue;
       }
 
-      const challengeMap = new Map(challenges.map((c) => [c.id, c]));
-      const rules: ChallengeRule[] = (achievements ?? [])
-        .filter((a) => challengeMap.has(a.challenge_id) && a.rule_configuration?.badgeId)
-        .map((a) => {
-          const ch = challengeMap.get(a.challenge_id)!;
-          return {
-            id: a.id,
-            challengeId: a.challenge_id,
-            title: a.title,
-            description: a.description,
-            ruleType: a.rule_type,
-            frequency: a.frequency,
-            requiredActivity: a.required_activity,
-            targetValue: a.target_value,
-            startDate: ch.start_date,
-            endDate: ch.end_date,
-            timezone: ch.timezone || pref.timezone || "UTC",
-            ...(a.rule_configuration || {}),
-          };
-        });
-
-      const mappedRecords: ActivityRecord[] = (records ?? []).map((r) => ({
-        id: r.id,
-        achievementId: r.achievement_id,
-        completedAt: r.completed_at,
-        activityDate: r.activity_date,
-        source: r.source_reference,
-        idempotencyKey: r.idempotency_key,
-      }));
+      const rules = rowsToRules(challenges, achievements ?? [], pref.timezone || "UTC");
+      const mappedRecords = rowsToRecords(records ?? []);
 
       // A failed push is tried again next run. An email is claimed once a day.
       const sentKeys = new Set(
@@ -175,7 +148,6 @@ export async function POST(request: NextRequest) {
             title: candidate.title,
             body: candidate.body,
             url: candidate.url,
-            icon: candidate.icon,
             tag: candidate.idempotencyKey,
           });
 

@@ -61,6 +61,9 @@ self.addEventListener("fetch", (event) => {
 });
 
 const BUILDER_CENTER_URL = "https://builder.aws.com/";
+// Android puts the installed app's logo on a notification itself, so an icon would
+// only add a second, smaller picture next to the text.
+const SHOWS_APP_LOGO = /Android/i.test(self.navigator.userAgent);
 
 self.addEventListener("push", (event) => {
   let payload = {
@@ -68,7 +71,6 @@ self.addEventListener("push", (event) => {
     body: "You have an upcoming activity due before reset.",
     url: "/dashboard",
     tag: "streakpilot-reminder",
-    icon: "/icons/icon-192.png",
   };
 
   if (event.data) {
@@ -83,7 +85,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: payload.icon,
+      icon: SHOWS_APP_LOGO ? undefined : "/icons/icon-192.png",
       badge: "/icons/status-96.png",
       tag: payload.tag,
       data: { url: payload.url || "/dashboard" },

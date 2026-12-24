@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleClient, getAuthenticatedServerContext } from "@/lib/amplify/server";
-import { badgeIcon } from "@/lib/reminders/scheduler";
+import { rowsToRecords, rowsToRules } from "@/lib/reminders/rows";
+import { testReminder } from "@/lib/reminders/scheduler";
 import { sendWebPushNotification } from "@/lib/reminders/webpush";
 
 export async function POST(request: Request) {
@@ -42,16 +43,31 @@ export async function POST(request: Request) {
       );
     }
 
+    const [prefs, challenges, achievements, records] = await Promise.all([
+      admin.from("reminder_preferences").select("timezone").eq("user_id", user.id),
+      admin.from("user_challenges").select("id, start_date, end_date, timezone").eq("user_id", user.id).eq("status", "active"),
+      admin.from("achievements").select("*").eq("user_id", user.id).eq("status", "active"),
+      admin.from("activity_records").select("*").eq("user_id", user.id),
+    ]);
+    const readError = [prefs, challenges, achievements, records].find((r) => r.error)?.error;
+    if (readError) {
+      return NextResponse.json({ ok: false, error: readError.message }, { status: 500 });
+    }
+    const timezone = prefs.data?.[0]?.timezone || "UTC";
+    const reminder = testReminder(
+      rowsToRules(challenges.data ?? [], achievements.data ?? [], timezone),
+      rowsToRecords(records.data ?? []),
+      timezone
+    );
+
     let sent = 0;
     let expiredRemoved = 0;
     const errors: string[] = [];
 
     for (const sub of subs) {
       const res = await sendWebPushNotification(sub, {
-        title: "Test: Visit Builder Center",
-        body: "Reminders look like this. Example: Keep your 2-day streak. Day 3 of 7.",
+        ...reminder,
         url: "/dashboard",
-        icon: badgeIcon("visit-7"),
         tag: "streakpilot-test",
       });
 

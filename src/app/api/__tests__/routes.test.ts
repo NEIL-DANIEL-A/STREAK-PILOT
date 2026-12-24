@@ -61,8 +61,15 @@ describe("API Route Handlers Security & Behavior", () => {
     });
 
     mockCreateServiceRole.mockReturnValue({
-      from: () => ({
-        select: () => ({ eq: () => ({ eq: eqSelect }) }),
+      from: (table: string) => ({
+        select: () => ({
+          eq: () =>
+            table === "push_subscriptions"
+              ? { eq: eqSelect }
+              : Object.assign(Promise.resolve({ data: [], error: null }), {
+                  eq: async () => ({ data: [], error: null }),
+                }),
+        }),
         update: () => ({ eq: eqUpdate }),
         delete: () => ({ eq: eqDelete }),
       }),
