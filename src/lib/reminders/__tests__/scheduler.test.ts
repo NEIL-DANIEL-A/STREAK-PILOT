@@ -30,7 +30,7 @@ describe("Smart Reminder Engine", () => {
       userId: "user-1",
       enabled: true,
       timezone: "UTC",
-      advanceHours: 6,
+      pushHours: [20],
     };
 
     const now = new Date("2026-12-15T20:00:00Z"); // 4h before reset, streak at risk
@@ -43,18 +43,6 @@ describe("Smart Reminder Engine", () => {
     expect(second).toHaveLength(0);
   });
 
-  it("sends automatic reminders overnight", () => {
-    const profile = { userId: "user-1", enabled: true, timezone: "UTC", advanceHours: 6 };
-    const res = computePendingReminders(
-      profile,
-      [baseRule],
-      [],
-      new Set(),
-      new Date("2026-12-15T23:30:00Z")
-    );
-    expect(res).toHaveLength(1);
-    expect(res[0].title).toMatch(/^Last call/);
-  });
 });
 
 const rules: ChallengeRule[] = badgeRules()
@@ -67,7 +55,6 @@ const run = (at: string, pushHours: number[], sent = new Set<string>()) =>
       userId: "u",
       enabled: true,
       timezone: "UTC",
-      advanceHours: 6,
       pushHours,
     },
     rules,
@@ -91,5 +78,59 @@ describe("chosen reminder times", () => {
 
   it("sends a chosen time even overnight", () => {
     expect(run("2026-03-02T23:00:00Z", [23])).toHaveLength(1);
+  });
+});
+
+describe("chosen times for weekly tasks", () => {
+  const weekly: ChallengeRule[] = badgeRules()
+    .filter((r) => r.requiredActivity === "poll_vote" && r.frequency === "weekly")
+    .slice(0, 1)
+    .map((r) => ({ ...r, id: "p", challengeId: "c", startDate: "2026-01-01" }));
+  const at = (now: string, sent = new Set<string>()) =>
+    computePendingReminders(
+      { userId: "u", enabled: true, timezone: "Asia/Kolkata", pushHours: [9] },
+      weekly,
+      [],
+      sent,
+      new Date(now)
+    );
+
+  it("sends at the chosen time every day of the week", () => {
+    expect(weekly).toHaveLength(1);
+    // Monday and Tuesday 09:00 in India.
+    const monday = at("2026-12-21T03:30:00Z");
+    expect(monday).toHaveLength(1);
+    const sent = new Set([monday[0].idempotencyKey]);
+    expect(at("2026-12-21T03:45:00Z", sent)).toHaveLength(0);
+    expect(at("2026-12-22T03:30:00Z", sent)).toHaveLength(1);
+  });
+});
+
+describe("with no times chosen", () => {
+  const all: ChallengeRule[] = badgeRules().map((r) => ({
+    ...r,
+    id: r.badgeId!,
+    challengeId: "c",
+    startDate: "2026-12-01",
+  }));
+  const at = (now: string, sent = new Set<string>()) =>
+    computePendingReminders(
+      { userId: "u", enabled: true, timezone: "Asia/Kolkata", pushHours: [] },
+      all,
+      [],
+      sent,
+      new Date(now)
+    );
+
+  it("sends one summary of the unticked tasks from noon, once a day", () => {
+    // 11:45 and 12:00 in India.
+    expect(at("2026-12-21T06:15:00Z")).toHaveLength(0);
+    const noon = at("2026-12-21T06:30:00Z");
+    expect(noon).toHaveLength(1);
+    expect(noon[0].title).toBe("5 tasks left to tick");
+    expect(noon[0].body).toContain("Visit Builder Center, ");
+    const sent = new Set([noon[0].idempotencyKey]);
+    expect(at("2026-12-21T12:00:00Z", sent)).toHaveLength(0);
+    expect(at("2026-12-22T06:30:00Z", sent)).toHaveLength(1);
   });
 });

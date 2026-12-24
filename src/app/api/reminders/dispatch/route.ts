@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAuthAdminClient, createServiceRoleClient } from "@/lib/amplify/server";
-import { eveningEmailTasks, sendReminderEmail } from "@/lib/reminders/email";
+import { createServiceRoleClient } from "@/lib/amplify/server";
+// Email reminders are switched off for now.
+// import { createAuthAdminClient } from "@/lib/amplify/server";
+// import { eveningEmailTasks, sendReminderEmail } from "@/lib/reminders/email";
 import { computePendingReminders } from "@/lib/reminders/scheduler";
 import { sendWebPushNotification } from "@/lib/reminders/webpush";
 import type { ActivityRecord, ChallengeRule } from "@/lib/engine";
@@ -31,9 +33,9 @@ export async function POST(request: NextRequest) {
     }
 
     let totalSent = 0;
-    let totalEmailed = 0;
-    let totalEmailFailed = 0;
-    const appUrl = (process.env.STREAKPILOT_URL || request.nextUrl.origin).replace(/\/$/, "");
+    // let totalEmailed = 0;
+    // let totalEmailFailed = 0;
+    // const appUrl = (process.env.STREAKPILOT_URL || request.nextUrl.origin).replace(/\/$/, "");
     let totalExpiredRemoved = 0;
     let totalReadFailed = 0;
 
@@ -99,57 +101,55 @@ export async function POST(request: NextRequest) {
           .filter((l) => l.delivery_status !== "failed" || l.notification_type === "email")
           .map((l) => l.idempotency_key as string)
       );
-      const advanceHours =
-        (pref.advance_reminder_settings as { advanceHours?: number })?.advanceHours ?? 6;
-
-      // Evening email to the sign-up address, independent of push.
-      if (pref.daily_preferences?.emailEnabled ?? true) {
-        const { data: profile, error: profileError } = await admin
-          .from("profiles")
-          .select("last_seen_at")
-          .eq("id", userId)
-          .maybeSingle();
-        const tasks =
-          profileError || !profile
-            ? null
-            : eveningEmailTasks({
-                now,
-                lastSeenAt: profile.last_seen_at,
-                timezone: pref.timezone || "UTC",
-                eveningHour: pref.daily_preferences?.eveningHour ?? 20,
-                rules,
-                records: mappedRecords,
-              });
-        const key = `email:${userId}:${now.toISOString().slice(0, 10)}`;
-        if (profileError) totalEmailFailed += 1;
-        if (tasks && !sentKeys.has(key)) {
-          // Claim the day first, so overlapping runs cannot send it twice.
-          const { error: claimError } = await admin.from("notification_logs").insert({
-            user_id: userId,
-            notification_type: "email",
-            idempotency_key: key,
-            scheduled_at: now.toISOString(),
-            delivery_status: "pending",
-          });
-          if (!claimError) {
-            // The address comes from the sign-up account, never from editable profile data.
-            const { data } = await createAuthAdminClient().getUser({ id: userId });
-            const res = data.user?.email && data.user.emailVerified
-              ? await sendReminderEmail(data.user.email, tasks, appUrl)
-              : { success: false, error: "No verified email on the account" };
-            if (res.success) totalEmailed += 1;
-            else totalEmailFailed += 1;
-            await admin
-              .from("notification_logs")
-              .update({
-                delivered_at: res.success ? now.toISOString() : null,
-                delivery_status: res.success ? "sent" : "failed",
-                error_message: res.success ? null : res.error,
-              })
-              .eq("idempotency_key", key);
-          }
-        }
-      }
+      // Email reminders are switched off for now.
+      // // Evening email to the sign-up address, independent of push.
+      // if (pref.daily_preferences?.emailEnabled ?? true) {
+      //   const { data: profile, error: profileError } = await admin
+      //     .from("profiles")
+      //     .select("last_seen_at")
+      //     .eq("id", userId)
+      //     .maybeSingle();
+      //   const tasks =
+      //     profileError || !profile
+      //       ? null
+      //       : eveningEmailTasks({
+      //           now,
+      //           lastSeenAt: profile.last_seen_at,
+      //           timezone: pref.timezone || "UTC",
+      //           eveningHour: pref.daily_preferences?.eveningHour ?? 20,
+      //           rules,
+      //           records: mappedRecords,
+      //         });
+      //   const key = `email:${userId}:${now.toISOString().slice(0, 10)}`;
+      //   if (profileError) totalEmailFailed += 1;
+      //   if (tasks && !sentKeys.has(key)) {
+      //     // Claim the day first, so overlapping runs cannot send it twice.
+      //     const { error: claimError } = await admin.from("notification_logs").insert({
+      //       user_id: userId,
+      //       notification_type: "email",
+      //       idempotency_key: key,
+      //       scheduled_at: now.toISOString(),
+      //       delivery_status: "pending",
+      //     });
+      //     if (!claimError) {
+      //       // The address comes from the sign-up account, never from editable profile data.
+      //       const { data } = await createAuthAdminClient().getUser({ id: userId });
+      //       const res = data.user?.email && data.user.emailVerified
+      //         ? await sendReminderEmail(data.user.email, tasks, appUrl)
+      //         : { success: false, error: "No verified email on the account" };
+      //       if (res.success) totalEmailed += 1;
+      //       else totalEmailFailed += 1;
+      //       await admin
+      //         .from("notification_logs")
+      //         .update({
+      //           delivered_at: res.success ? now.toISOString() : null,
+      //           delivery_status: res.success ? "sent" : "failed",
+      //           error_message: res.success ? null : res.error,
+      //         })
+      //         .eq("idempotency_key", key);
+      //     }
+      //   }
+      // }
 
       if (!pref.enabled || !subs || subs.length === 0) continue;
 
@@ -158,7 +158,6 @@ export async function POST(request: NextRequest) {
           userId,
           enabled: Boolean(pref.enabled),
           timezone: pref.timezone || "UTC",
-          advanceHours,
           pushHours: pref.daily_preferences?.pushHours ?? [],
         },
         rules,
@@ -196,7 +195,7 @@ export async function POST(request: NextRequest) {
 
         await admin.from("notification_logs").upsert({
           user_id: userId,
-          achievement_id: candidate.achievementId,
+          achievement_id: candidate.achievementId ?? null,
           notification_type: candidate.urgency,
           idempotency_key: candidate.idempotencyKey,
           scheduled_at: now.toISOString(),
@@ -210,8 +209,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       totalSent,
-      totalEmailed,
-      totalEmailFailed,
       totalExpiredRemoved,
       totalReadFailed,
       timestamp: now.toISOString(),

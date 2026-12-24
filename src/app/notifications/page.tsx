@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, Mail, Plus, Smartphone, X } from "lucide-react";
+import { Bell, Plus, Smartphone, X } from "lucide-react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -52,45 +52,12 @@ function RemindersContent() {
     const next = [9, 13, 18, 21, ...HOURS].find((h) => !times.includes(h));
     if (next !== undefined) setTimes([...times, next]);
   };
-  const hourSelect = (label: string, value: number, onChange: (h: number) => void) => (
-    <label className="flex items-center gap-2 text-sm">
-      {label}
-      <select value={value} onChange={(e) => onChange(Number(e.target.value))} className="field">
-        {HOURS.map((h) => (
-          <option key={h} value={h}>
-            {hourLabel(h)}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-
   return (
     <div className="space-y-4">
       <PageHeader icon={Bell} title="Reminders" note="So a streak never ends because you forgot." />
 
       <div className="space-y-3">
-      <section className="surface-card rounded-3xl p-5 space-y-3">
-        <label className="flex items-center justify-between gap-3 font-semibold">
-          <span className="flex items-center gap-2">
-            <Mail className="w-4 h-4 text-[var(--accent)]" />
-            Evening email
-          </span>
-          <input
-            type="checkbox"
-            className="switch"
-            checked={reminderPrefs.emailEnabled}
-            onChange={(e) => updateReminderPrefs({ emailEnabled: e.target.checked })}
-          />
-        </label>
-        <p className="text-xs text-[var(--text-secondary)]">
-          Sent to {user?.email} only if you have not opened the
-          app that day.
-        </p>
-        {hourSelect("Send from", reminderPrefs.dailyEveningHour, (h) =>
-          updateReminderPrefs({ dailyEveningHour: h })
-        )}
-      </section>
+      {/* Email reminders are switched off for now; the settings are in git history. */}
 
       <section className="surface-card rounded-3xl p-5 space-y-3">
         <label className="flex items-center justify-between gap-3 font-semibold">
@@ -108,8 +75,9 @@ function RemindersContent() {
         <p className="text-xs text-[var(--text-secondary)]">
           Sent to every device you turn on, for tasks still unticked.
           {times.length === 0
-            ? " Automatic: before each reset, with a last call, at any hour. Add times to choose your own."
-            : ` Times are in ${reminderPrefs.timezone}.`}
+            ? " With no times added, one notification at noon lists everything still unticked."
+            : ""}
+          {` Times are in ${reminderPrefs.timezone}.`}
         </p>
         {times.length > 0 && (
           <ul className="space-y-2">

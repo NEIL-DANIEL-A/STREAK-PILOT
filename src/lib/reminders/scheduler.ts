@@ -5,7 +5,6 @@ import {
   expandBadgeRecords,
   getBadge,
   getDailyPeriodWindow,
-  getWeeklyPeriodWindow,
   normalizeTimezone,
 } from "@/lib/engine";
 import type { ActivityRecord, ChallengeRule } from "@/lib/engine";
@@ -14,15 +13,15 @@ export interface UserReminderProfile {
   userId: string;
   enabled: boolean;
   timezone: string;
-  advanceHours: number;
-  /** Local hours to remind at, one reminder each. Empty leaves it automatic. */
+  /** Local hours to remind at, one reminder each. Empty means one summary at noon. */
   pushHours?: number[];
 }
 
 export interface ReminderCandidate {
   userId: string;
-  achievementId: string;
-  challengeId: string;
+  /** Absent on the noon summary, which covers several tasks. */
+  achievementId?: string;
+  challengeId?: string;
   title: string;
   body: string;
   url: string;
@@ -60,8 +59,9 @@ function latestSlot(now: Date, timezone: string, hours: number[]): number | unde
 }
 
 /**
- * Determines which reminders should be dispatched right now for a given user,
- * respecting completion state, and idempotency keys already sent.
+ * Determines which reminders should be dispatched right now for a given user:
+ * one per unticked task at each chosen time, or, with no times chosen, a single
+ * summary of the unticked tasks at noon.
  */
 export function computePendingReminders(
   profile: UserReminderProfile,
@@ -72,83 +72,60 @@ export function computePendingReminders(
 ): ReminderCandidate[] {
   if (!profile.enabled) return [];
 
-  const candidates: ReminderCandidate[] = [];
+  const chosen = profile.pushHours ?? [];
+  const slot = latestSlot(now, profile.timezone, chosen.length ? chosen : [12]);
+  if (slot === undefined) return [];
 
   const allRecords = expandBadgeRecords(rules, records);
+  const unticked = activeTierRules(rules, allRecords, now).flatMap((rule) => {
+    if (rule.frequency !== "daily" && rule.frequency !== "weekly") return [];
+    if (rule.reminderConfig?.enabled === false) return [];
+    const evalRes = evaluateRule(rule, allRecords, now);
+    if (evalRes.isCompletedForCurrentPeriod || evalRes.isDeadlinePassed) return [];
+    return [{ rule, evalRes, label: getBadge(rule.badgeId)?.action ?? rule.title }];
+  });
 
-  for (const rule of activeTierRules(rules, allRecords, now)) {
-    const evalRes = evaluateRule(
+  const resetLocal = (end: string) =>
+    DateTime.fromISO(end).setZone(normalizeTimezone(profile.timezone)).toFormat("ccc h:mm a");
+  // Keyed by day, so a time repeats daily, for weekly tasks too.
+  const day = getDailyPeriodWindow(now, "UTC");
+
+  if (!chosen.length) {
+    const key = `rem:${profile.userId}:noon:${day.key}`;
+    if (unticked.length === 0 || sentIdempotencyKeys.has(key)) return [];
+    return [
       {
-        ...rule,
-        reminderConfig: {
-          enabled: rule.reminderConfig?.enabled ?? true,
-          advanceHours: rule.reminderConfig?.advanceHours ?? profile.advanceHours,
-          dailyHour: rule.reminderConfig?.dailyHour,
-        },
+        userId: profile.userId,
+        title: `${unticked.length} ${unticked.length === 1 ? "task" : "tasks"} left to tick`,
+        body: `${unticked.map((t) => t.label).join(", ")}. Today resets ${resetLocal(day.endUtc)} your time.`,
+        url: "/dashboard",
+        idempotencyKey: key,
+        urgency: "normal",
       },
-      allRecords,
-      now
-    );
-
-    const hoursLeft = (new Date(evalRes.currentPeriodEnd).getTime() - now.getTime()) / 3_600_000;
-    const closingSoon =
-      (rule.reminderConfig?.enabled ?? true) &&
-      evalRes.isDue &&
-      hoursLeft > 0 &&
-      hoursLeft <= (rule.reminderConfig?.advanceHours ?? profile.advanceHours);
-
-    const isFinalCall = hoursLeft > 0 && hoursLeft <= 2;
-    let due = evalRes.shouldSendReminder || closingSoon;
-    let slot: number | undefined;
-    if (profile.pushHours?.length) {
-      // Exactly the chosen times. Weekly tasks only on their last day.
-      slot = latestSlot(now, profile.timezone, profile.pushHours);
-      due =
-        slot !== undefined &&
-        (rule.reminderConfig?.enabled ?? true) &&
-        hoursLeft > 0 &&
-        (rule.frequency === "daily" || (rule.frequency === "weekly" && hoursLeft <= 30));
-    }
-    if (!due || evalRes.isCompletedForCurrentPeriod) continue;
-    const label = getBadge(rule.badgeId)?.action ?? rule.title;
-
-    const isWeekly =
-      rule.ruleType === "WEEKLY_STREAK" || rule.ruleType === "CONSECUTIVE_WEEKLY";
-    const periodKey = isWeekly
-      ? getWeeklyPeriodWindow(now, rule.timezone, rule.weekStartDay ?? 1, rule.dailyResetHour ?? 0).key
-      : getDailyPeriodWindow(now, rule.timezone, rule.dailyResetHour ?? 0).key;
-
-    const urgency: "critical" | "high" | "normal" = evalRes.streakAtRisk
-      ? "critical"
-      : evalRes.isDue
-        ? "high"
-        : "normal";
-
-    const idempotencyKey = `rem:${profile.userId}:${rule.id}:${periodKey}:${
-      slot !== undefined ? `h${slot}` : `${urgency}${isFinalCall ? ":final" : ""}`
-    }`;
-    if (sentIdempotencyKeys.has(idempotencyKey)) {
-      continue;
-    }
-
-    const body = evalRes.streakAtRisk
-      ? `Your ${evalRes.currentStreak}-${isWeekly ? "week" : "day"} streak is at risk! Complete "${label}" before reset.`
-      : `"${label}" is due soon.`;
-    const resetLocal = DateTime.fromISO(evalRes.currentPeriodEnd)
-      .setZone(normalizeTimezone(profile.timezone))
-      .toFormat("ccc h:mm a");
-
-    candidates.push({
-      userId: profile.userId,
-      achievementId: rule.id,
-      challengeId: rule.challengeId,
-      title: `${isFinalCall ? "Last call" : evalRes.streakAtRisk ? "Streak at Risk" : "Reminder"}: ${label}`,
-      body: `${body} Resets ${resetLocal} your time.`,
-      url: `/dashboard?highlight=${encodeURIComponent(rule.id)}`,
-      idempotencyKey,
-      urgency,
-    });
+    ];
   }
 
-  return candidates;
+  return unticked.flatMap(({ rule, evalRes, label }): ReminderCandidate[] => {
+    const idempotencyKey = `rem:${profile.userId}:${rule.id}:${day.key}:h${slot}`;
+    if (sentIdempotencyKeys.has(idempotencyKey)) return [];
+
+    const hoursLeft = (new Date(evalRes.currentPeriodEnd).getTime() - now.getTime()) / 3_600_000;
+    const unit = rule.frequency === "weekly" ? "week" : "day";
+    const body = evalRes.streakAtRisk
+      ? `Your ${evalRes.currentStreak}-${unit} streak is at risk! Complete "${label}" before reset.`
+      : `"${label}" is due soon.`;
+
+    return [
+      {
+        userId: profile.userId,
+        achievementId: rule.id,
+        challengeId: rule.challengeId,
+        title: `${hoursLeft <= 2 ? "Last call" : evalRes.streakAtRisk ? "Streak at Risk" : "Reminder"}: ${label}`,
+        body: `${body} Resets ${resetLocal(evalRes.currentPeriodEnd)} your time.`,
+        url: `/dashboard?highlight=${encodeURIComponent(rule.id)}`,
+        idempotencyKey,
+        urgency: evalRes.streakAtRisk ? "critical" : "high",
+      },
+    ];
+  });
 }

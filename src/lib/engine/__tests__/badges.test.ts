@@ -88,8 +88,8 @@ describe("Builder Center badges", () => {
     );
   });
 
-  it("sends a last call before the UTC reset, even in the local night", () => {
-    const profile = { userId: "u", enabled: true, timezone: "Asia/Kolkata", advanceHours: 6 };
+  it("sends a last call at a chosen time close to the UTC reset", () => {
+    const profile = { userId: "u", enabled: true, timezone: "Asia/Kolkata", pushHours: [4] };
     // 04:00 in India; the reset is 05:30.
     const night = new Date("2026-12-16T22:30:00Z");
     const candidates = computePendingReminders(profile, rules, [], new Set(), night);

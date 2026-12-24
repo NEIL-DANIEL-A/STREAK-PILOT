@@ -35,9 +35,9 @@ To change a badge, edit `badges.ts`, set its `confidence` honestly, and add it t
 
 ## Reminders
 
-**Web Push** ([`scheduler.ts`](../src/lib/reminders/scheduler.ts)): sent before a reset, or once at each time the user adds. They can arrive at any hour. The test button reaches only the device it is pressed on. Idempotency keys stop repeats, a failed send is tried again on the next run, and expired subscriptions are deleted.
+**Web Push** ([`scheduler.ts`](../src/lib/reminders/scheduler.ts)): one reminder per unticked daily or weekly task at each time the user adds, every day. With no times added, one notification at noon lists everything unticked. Times are in the user's saved timezone. The test button reaches only the device it is pressed on. Idempotency keys stop repeats, a failed send is tried again on the next run, and expired subscriptions are deleted.
 
-**Evening email** ([`email.ts`](../src/lib/reminders/email.ts)): at most one a day, only when all of these hold:
+**Evening email** (switched off for now; [`email.ts`](../src/lib/reminders/email.ts) is kept): at most one a day, only when all of these hold:
 
 - the user has not opened the app since the UTC day began (`profiles.last_seen_at`);
 - a daily task is unticked, or a weekly one on its last day;

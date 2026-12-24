@@ -12,7 +12,7 @@ Neither has been recorded or published.
 | 1:10 | Today, tick two tasks | Each tick counts toward every badge it applies to. |
 | 1:40 | Badges page, reward progress | See how close the 7, 14 and 21 badge rewards are. |
 | 2:05 | Reset notice | Miss a day and it says so honestly. |
-| 2:20 | Reminders page | Push before reset, and an evening email if you have not opened the app. |
+| 2:20 | Reminders page | Push at the times you choose, or one summary at noon. |
 | 2:40 | Architecture diagram | Built on AWS Amplify Gen 3. |
 
 Before recording, show only what works on the live site.
@@ -48,7 +48,7 @@ The streak logic is plain TypeScript with no React or database in it. Instead of
 
 ### Reminders
 
-A scheduled Lambda function calls a protected endpoint every 15 minutes. It sends Web Push notifications before a reset or at the times you choose. If you have not opened the app at all that day, it sends one email through Gmail SMTP in the evening. It takes the address from your sign-in account, records each send so the same reminder cannot go twice, and includes a link to turn the email off.
+A scheduled Lambda function calls a protected endpoint every 15 minutes. It sends Web Push notifications at the times you choose, or one summary at noon if you choose none, and records each send so the same reminder cannot go twice.
 
 ### What I learned
 

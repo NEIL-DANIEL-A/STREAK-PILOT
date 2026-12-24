@@ -9,7 +9,7 @@ StreakPilot is an unofficial badge tracker: a Progressive Web App built with Nex
 1. **Check in once.** On first use it asks for your current streaks, totals and the badges you already hold.
 2. **Tick each day.** *Today* lists only the next badge tier for each activity.
 3. **Miss one, start over.** A daily or weekly streak that is not ticked before reset goes back to 1. Earned badges and running totals stay.
-4. **Get reminded.** Web Push before a reset, and an evening email if you have not opened the app that day.
+4. **Get reminded.** Web Push at the times you choose, or one summary at noon.
 
 Streaks run on UTC, as Builder Center's do.
 
@@ -19,7 +19,7 @@ Streaks run on UTC, as Builder Center's do.
 |---|---|
 | Today (`/dashboard`) | One-tap checklist, reset notices, progress to the 7, 14 and 21 badge rewards |
 | Badges (`/badges`) | First-time check-in; a number box, quick add and earned marker for every badge |
-| Reminders (`/notifications`) | Evening email, push reminder times |
+| Reminders (`/notifications`) | Push reminder times |
 | Settings (`/settings`) | Theme, install, log out, delete account |
 
 ## Some badge rules are unconfirmed
@@ -33,7 +33,7 @@ Requirements come from the [official FAQ](https://builder.aws.com/faq#badges), t
 | Tracking and tests | Working locally |
 | Signed-in saving of the check-in | Not yet tested against a deployed backend |
 | Web Push on the live site | Needs VAPID keys set and a redeploy |
-| Evening email | Written and unit tested; needs a Gmail app password and a schedule |
+| Evening email | Switched off for now |
 
 ## Local development
 

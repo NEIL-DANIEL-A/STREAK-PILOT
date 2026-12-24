@@ -166,7 +166,7 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
         // Otherwise a setting changed on this first visit would save the timezone as UTC.
         setReminderPrefs({ ...DEFAULT_REMINDER_PREFS, timezone });
       }
-      // The evening email is only sent to people who have not opened the app that day.
+      // Used by the evening email, which is switched off for now.
       await backend
         .from("profiles")
         .update({ last_seen_at: new Date().toISOString() })

@@ -7,7 +7,7 @@ import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
 const STEPS = [
   { icon: ClipboardList, title: "Tell us where you are", text: "Once, for all 21 badges." },
   { icon: CheckCircle2, title: "Tick what you did", text: "Miss a day and that streak restarts." },
-  { icon: Bell, title: "Get reminded", text: "By push, or email if you have not opened the app." },
+  { icon: Bell, title: "Get reminded", text: "By push notification, at the times you choose." },
 ];
 
 export default function LandingPage() {
