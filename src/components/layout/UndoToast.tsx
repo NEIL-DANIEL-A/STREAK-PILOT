@@ -20,7 +20,7 @@ export function UndoToast() {
   return (
     <div
       role="status"
-      className="fixed z-30 bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:right-6 md:translate-x-0 w-max max-w-[92vw] surface-card tab-bar rounded-2xl pl-4 pr-2 py-2 flex items-center gap-3 text-sm"
+      className="fixed z-30 bottom-5 left-1/2 -translate-x-1/2 w-max max-w-[92vw] rounded-full bg-[var(--text)] text-[var(--bg)] pl-6 pr-2 py-1.5 flex items-center gap-1"
     >
       <span className="truncate">{error ?? lastChange.label}</span>
       <button
@@ -31,13 +31,13 @@ export function UndoToast() {
           setBusy(false);
           setError(res.ok ? null : res.error || "Could not undo");
         }}
-        className="btn-primary shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs"
+        className="shrink-0 inline-flex items-center gap-1.5 min-h-11 px-3 font-semibold underline underline-offset-4"
       >
-        <Undo2 className="w-3.5 h-3.5" />
+        <Undo2 className="size-4" />
         Undo
       </button>
-      <button onClick={dismissChange} aria-label="Dismiss" className="shrink-0 p-1">
-        <X className="w-4 h-4 text-[var(--text-muted)]" />
+      <button onClick={dismissChange} aria-label="Dismiss" className="shrink-0 grid size-11 place-items-center">
+        <X className="size-5" />
       </button>
     </div>
   );

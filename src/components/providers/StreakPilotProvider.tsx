@@ -78,7 +78,7 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
   const [user, setUser] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [backendReachable, setBackendReachable] = useState(true);
-  const [theme, setThemeState] = useState<"dark" | "light">("dark");
+  const [theme, setThemeState] = useState<"dark" | "light">("light");
 
   const [challenges, setChallenges] = useState<ChallengeWithRules[]>([]);
   const [records, setRecords] = useState<ActivityRecord[]>([]);
@@ -156,7 +156,7 @@ export function StreakPilotProvider({ children }: { children: React.ReactNode })
           display_name: sessionUser.name ?? "",
           email: sessionUser.email ?? "",
           timezone,
-          theme: "dark",
+          theme: "light",
           onboarding_completed: true,
         };
         await backend.from("profiles").upsert(nextProfile, { onConflict: "id" });

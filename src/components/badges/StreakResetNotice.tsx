@@ -13,12 +13,12 @@ export function StreakResetNotice() {
   if (broken.length === 0) return null;
 
   return (
-    <div role="status" className="surface-card rounded-2xl p-4 space-y-2 border-red-500/40">
+    <div role="status" className="space-y-2">
       {broken.map(({ rule, lost }) => {
         const unit = rule.frequency === "weekly" ? "week" : "day";
         return (
-          <p key={rule.id} className="flex items-start gap-2 text-xs">
-            <RotateCcw className="w-3.5 h-3.5 mt-0.5 shrink-0 text-red-400" />
+          <p key={rule.id} className="flex items-start gap-2.5">
+            <RotateCcw className="size-5 mt-0.5 shrink-0 text-[var(--danger)]" />
             <span>
               <strong>{getBadge(rule.badgeId)?.name}</strong> is back to {unit} 1. Your {lost}-
               {unit} streak ended because a {unit} was not ticked.

@@ -17,7 +17,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center gap-2 text-sm text-[var(--text-secondary)]">
+      <div className="min-h-screen flex items-center justify-center gap-2 text-[var(--text-secondary)]">
         <Loader2 className="w-5 h-5 animate-spin text-[var(--accent)]" />
         Loading your workspace...
       </div>

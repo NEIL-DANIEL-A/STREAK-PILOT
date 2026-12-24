@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, Plus, Smartphone, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -53,88 +53,86 @@ function RemindersContent() {
     if (next !== undefined) setTimes([...times, next]);
   };
   return (
-    <div className="space-y-4">
-      <PageHeader icon={Bell} title="Reminders" note="So a streak never ends because you forgot." />
+    <div className="space-y-10">
+      <PageHeader title="Reminders" note="So a streak never ends because you forgot" />
 
-      <div className="space-y-3">
       {/* Email reminders are switched off for now; the settings are in git history. */}
 
-      <section className="surface-card rounded-3xl p-5 space-y-3">
-        <label className="flex items-center justify-between gap-3 font-semibold">
-          <span className="flex items-center gap-2">
-            <Smartphone className="w-4 h-4 text-[var(--accent)]" />
-            Push notifications
-          </span>
-          <input
-            type="checkbox"
-            className="switch"
-            checked={reminderPrefs.enabled}
-            onChange={(e) => updateReminderPrefs({ enabled: e.target.checked })}
-          />
-        </label>
-        <p className="text-xs text-[var(--text-secondary)]">
-          Sent to every device you turn on, for tasks still unticked.
-          {times.length === 0
-            ? " With no times added, one notification at noon lists everything still unticked."
-            : ""}
-          {` Times are in ${reminderPrefs.timezone}.`}
-        </p>
-        {times.length > 0 && (
-          <ul className="space-y-2">
-            {times.map((time, i) => (
-              <li key={time} className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label={`Reminder ${i + 1}`}
-                  value={time}
-                  onChange={(e) =>
-                    setTimes(times.map((t) => (t === time ? Number(e.target.value) : t)))
-                  }
-                  className="field"
-                >
-                  {HOURS.filter((h) => h === time || !times.includes(h)).map((h) => (
-                    <option key={h} value={h}>
-                      {hourLabel(h)}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  onClick={() => setTimes(times.filter((t) => t !== time))}
-                  aria-label={`Remove the ${hourLabel(time)} reminder`}
-                  className="btn-glass p-2 rounded-xl"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <button
-          onClick={addTime}
-          disabled={times.length === HOURS.length}
-          className="btn-glass px-3.5 py-2 rounded-xl text-xs inline-flex items-center gap-1.5"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Add reminder
-        </button>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={enablePush} className="btn-primary px-3.5 py-2 rounded-xl text-xs">
-            Turn on for this device
-          </button>
-          <button
-            onClick={testPush}
-            disabled={sending}
-            className="btn-glass px-3.5 py-2 rounded-xl text-xs"
-          >
-            Send test
-          </button>
-        </div>
-        {status && (
-          <p role="status" className="text-xs text-[var(--accent)]">
-            {status}
+      <div className="max-w-2xl">
+        <section className="border-b border-[var(--line)] pb-6">
+          <label className="flex items-center justify-between gap-4">
+            <span className="heading">Push notifications</span>
+            <input
+              type="checkbox"
+              className="switch"
+              checked={reminderPrefs.enabled}
+              onChange={(e) => updateReminderPrefs({ enabled: e.target.checked })}
+            />
+          </label>
+          <p className="mt-2 text-[var(--text-secondary)]">
+            Sent to every device you turn on, for tasks still unticked.
           </p>
-        )}
-      </section>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button onClick={enablePush} className="btn btn-primary">
+              Turn on for this device
+            </button>
+            <button onClick={testPush} disabled={sending} className="btn">
+              Send test
+            </button>
+          </div>
+          {status && (
+            <p role="status" className="mt-4 font-medium text-[var(--accent)]">
+              {status}
+            </p>
+          )}
+        </section>
 
+        <section className="pt-6">
+          <h2 className="heading">Times</h2>
+          <p className="mt-2 text-[var(--text-secondary)]">
+            {times.length === 0
+              ? "With no times added, one notification at noon lists everything still unticked."
+              : ""}
+            {` Times are in ${reminderPrefs.timezone}.`}
+          </p>
+          {times.length > 0 && (
+            <ul className="mt-4 space-y-3">
+              {times.map((time, i) => (
+                <li key={time} className="flex items-center gap-2">
+                  <select
+                    aria-label={`Reminder ${i + 1}`}
+                    value={time}
+                    onChange={(e) =>
+                      setTimes(times.map((t) => (t === time ? Number(e.target.value) : t)))
+                    }
+                    className="field min-w-36"
+                  >
+                    {HOURS.filter((h) => h === time || !times.includes(h)).map((h) => (
+                      <option key={h} value={h}>
+                        {hourLabel(h)}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => setTimes(times.filter((t) => t !== time))}
+                    aria-label={`Remove the ${hourLabel(time)} reminder`}
+                    className="grid size-11 place-items-center"
+                  >
+                    <X className="size-5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <button
+            onClick={addTime}
+            disabled={times.length === HOURS.length}
+            className="btn mt-4"
+          >
+            <Plus className="size-4" />
+            Add reminder
+          </button>
+        </section>
       </div>
     </div>
   );

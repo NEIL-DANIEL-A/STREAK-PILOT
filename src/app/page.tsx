@@ -1,65 +1,56 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, CheckCircle2, ClipboardList, Zap } from "lucide-react";
+import { BadgeTile } from "@/components/badges/BadgeTile";
+import { Logo } from "@/components/layout/Logo";
 import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
+import { BADGES } from "@/lib/engine";
 
 const STEPS = [
-  { icon: ClipboardList, title: "Tell us where you are", text: "Once, for all 21 badges." },
-  { icon: CheckCircle2, title: "Tick what you did", text: "Miss a day and that streak restarts." },
-  { icon: Bell, title: "Get reminded", text: "By push notification, at the times you choose." },
+  { title: "Say where you are", text: "Once, for all 21 badges." },
+  { title: "Tick what you did", text: "Miss a day and that streak restarts." },
+  { title: "Get reminded", text: "By push notification, at the times you choose." },
 ];
 
 export default function LandingPage() {
   const { user } = useStreakPilot();
 
   return (
-    <div className="min-h-screen flex flex-col max-w-3xl mx-auto px-4">
-      <header className="flex items-center justify-between py-5">
-        <span className="flex items-center gap-2 font-semibold">
-          <span className="btn-primary grid w-8 h-8 place-items-center rounded-xl">
-              <Zap className="w-4 h-4" />
-            </span>
-          StreakPilot
-        </span>
-        <Link
-          href={user ? "/dashboard" : "/auth?mode=login"}
-          className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-        >
+    <div className="flex min-h-screen w-full max-w-[73.75rem] flex-col mx-auto px-5 md:px-10">
+      <header className="flex items-center justify-between py-4 md:py-6">
+        <Logo />
+        <Link href={user ? "/dashboard" : "/auth?mode=login"} className="py-3 font-semibold">
           {user ? "Open app" : "Log in"}
         </Link>
       </header>
 
-      <main className="flex-1 flex flex-col justify-center gap-10 py-10">
-        <div className="surface-card rounded-3xl px-6 py-12 space-y-5 text-center">
-          <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-balance">
-            Earn all 21 Builder Center badges.
-          </h1>
-          <p className="text-[var(--text-secondary)]">
-            A daily checklist and reminders, so a streak never ends because you forgot.
-          </p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <Link href="/auth?mode=signup" className="btn-primary px-6 py-3 rounded-xl">
-              Start tracking
-            </Link>
-          </div>
+      <main className="flex-1 py-6 md:py-10">
+        <h1 className="title max-w-3xl">Earn all 21 Builder Center badges.</h1>
+        <p className="mt-5 max-w-xl text-balance text-lg text-[var(--text-secondary)]">
+          A daily checklist and reminders, so a streak never ends because you forgot.
+        </p>
+        <Link href="/auth?mode=signup" className="btn btn-primary mt-7 text-lg px-7 py-3">
+          Start tracking
+        </Link>
+
+        <div aria-hidden="true" className="mt-10 md:mt-14 grid grid-cols-7 gap-1.5 sm:gap-3 md:gap-4">
+          {BADGES.map((badge) => (
+            <BadgeTile key={badge.id} badgeId={badge.id} />
+          ))}
         </div>
 
-        <ol className="grid sm:grid-cols-3 gap-3">
-          {STEPS.map(({ icon: Icon, title, text }) => (
-            <li key={title} className="surface-card rounded-3xl p-5 space-y-2">
-              <span className="btn-primary grid w-9 h-9 place-items-center rounded-xl">
-                <Icon className="w-4 h-4" />
-              </span>
-              <h2 className="font-semibold text-sm">{title}</h2>
-              <p className="text-xs text-[var(--text-secondary)]">{text}</p>
+        <ul className="mt-12 md:mt-16 grid sm:grid-cols-3 gap-x-8 gap-y-6">
+          {STEPS.map(({ title, text }) => (
+            <li key={title}>
+              <h2 className="text-xl font-semibold">{title}</h2>
+              <p className="mt-1 text-[var(--text-secondary)]">{text}</p>
             </li>
           ))}
-        </ol>
+        </ul>
       </main>
 
-      <footer className="py-5 text-center text-xs text-[var(--text-muted)]">
-        Unofficial tracker. Badges and rewards are confirmed on AWS Builder Center.
+      <footer className="note py-8">
+        Unofficial tracker. AWS Builder Center confirms badges and rewards.
       </footer>
     </div>
   );

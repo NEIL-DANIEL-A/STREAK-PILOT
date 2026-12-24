@@ -1,4 +1,4 @@
-const CACHE_NAME = "streakpilot-shell-v2";
+const CACHE_NAME = "streakpilot-shell-v3";
 const APP_SHELL_URLS = ["/", "/manifest.webmanifest", "/icons/icon-192.svg"];
 
 self.addEventListener("install", (event) => {
