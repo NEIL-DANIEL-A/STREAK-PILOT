@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import { BadgeTile } from "@/components/badges/BadgeTile";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
 import {
   checkInPatch,
@@ -88,66 +90,74 @@ export function CheckInForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <form onSubmit={save} className="space-y-4">
-      <section className="surface-card rounded-3xl p-5 space-y-3">
-        <h2 className="font-semibold text-base">Where are you now?</h2>
-        <p className="text-xs text-[var(--text-secondary)]">
-          Check your Builder Center profile and copy your progress here. Leave 0 if you have not
-          started. From then on, tick each task here after you do it.
+    <form onSubmit={save} className="space-y-12">
+      <section>
+        <PageHeader title="Where are you now?" />
+        <p className="mt-4 max-w-2xl text-lg text-[var(--text-secondary)]">
+          Copy your progress from your Builder Center profile. Leave 0 if you have not started.
+          After this, tick each task here when you do it.
         </p>
-        {QUESTIONS.map(({ activity, label, unit, period }) => (
-          <div key={activity} className="flex flex-wrap items-center gap-2 text-xs">
-            <label className="w-36 font-medium" htmlFor={`now-${activity}`}>
-              {label}
-            </label>
-            <input
-              id={`now-${activity}`}
-              type="number"
-              min={0}
-              max={400}
-              value={counts[activity]}
-              onChange={(e) => setCounts((prev) => ({ ...prev, [activity]: e.target.value }))}
-              className="field w-20"
-            />
-            <span className="text-[var(--text-muted)] w-14">{unit}</span>
-            {period && (
-              <label className="flex items-center gap-1.5 text-[var(--text-secondary)]">
-                <input
-                  type="checkbox"
-                  aria-label={`${label} includes ${period}`}
-                  checked={doneNow[activity]}
-                  onChange={(e) =>
-                    setDoneNow((prev) => ({ ...prev, [activity]: e.target.checked }))
-                  }
-                />
-                includes {period}
+        <div className="mt-6 max-w-2xl">
+          {QUESTIONS.map(({ activity, label, unit, period }) => (
+            <div
+              key={activity}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--line)] py-3"
+            >
+              <label className="flex-1 basis-44 font-semibold" htmlFor={`now-${activity}`}>
+                {label}
               </label>
-            )}
-          </div>
-        ))}
+              <span className="flex items-center gap-3">
+                <input
+                  id={`now-${activity}`}
+                  type="number"
+                  min={0}
+                  max={400}
+                  value={counts[activity]}
+                  onChange={(e) => setCounts((prev) => ({ ...prev, [activity]: e.target.value }))}
+                  className="field w-20"
+                />
+                <span className="note w-14">{unit}</span>
+              </span>
+              <span className="w-46">
+                {period && (
+                  <label className="flex min-h-11 items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      aria-label={`${label} includes ${period}`}
+                      checked={doneNow[activity]}
+                      onChange={(e) =>
+                        setDoneNow((prev) => ({ ...prev, [activity]: e.target.checked }))
+                      }
+                    />
+                    includes {period}
+                  </label>
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
       </section>
 
-      <section className="surface-card rounded-3xl p-5 space-y-3">
-        <h2 className="font-semibold text-base">Which badges do you already have?</h2>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+      <section>
+        <h2 className="heading">Which badges do you already have?</h2>
+        <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8">
           {rules.map((rule) => {
             const info = getBadge(rule.badgeId);
             if (!info) return null;
+            const has = earned.has(info.id);
             return (
-              <label key={rule.id} className="elevated-card rounded-xl p-3 flex gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  checked={earned.has(info.id)}
-                  onChange={() => toggle(info.id)}
-                />
-                <span>
-                  <span className="font-semibold block">{info.name}</span>
+              <label
+                key={rule.id}
+                className="flex cursor-pointer items-center gap-4 border-b border-[var(--line)] py-3"
+              >
+                <BadgeTile badgeId={info.id} progress={has ? 1 : 0} className="w-14 shrink-0" />
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="block font-semibold">{info.name}</span>
                   {info.confidence === "unknown" && (
-                    <span className="text-[var(--text-muted)]">
-                      {CONFIDENCE_LABEL[info.confidence]}
-                    </span>
+                    <span className="note">{CONFIDENCE_LABEL[info.confidence]}</span>
                   )}
                 </span>
+                <input type="checkbox" checked={has} onChange={() => toggle(info.id)} />
               </label>
             );
           })}
@@ -155,20 +165,16 @@ export function CheckInForm({ onDone }: { onDone: () => void }) {
       </section>
 
       {error && (
-        <p role="alert" className="text-xs text-[var(--danger)]">
+        <p role="alert" className="text-[var(--danger)]">
           {error}
         </p>
       )}
       <div className="flex gap-3">
-        <button
-          type="submit"
-          disabled={saving}
-          className="btn-primary px-4 py-2 rounded-xl text-xs"
-        >
+        <button type="submit" disabled={saving} className="btn btn-primary">
           {firstTime ? "Start tracking" : "Save changes"}
         </button>
         {!firstTime && (
-          <button type="button" onClick={onDone} className="text-xs underline">
+          <button type="button" onClick={onDone} className="btn">
             Cancel
           </button>
         )}

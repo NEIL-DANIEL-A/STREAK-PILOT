@@ -1,70 +1,54 @@
 "use client";
 
-import React, { useMemo } from "react";
-import Link from "next/link";
+import { useMemo } from "react";
 import { DateTime } from "luxon";
-import { Award, Check } from "lucide-react";
 import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
-import { rewardSummary } from "@/lib/engine";
+import { rewardSummary, type RewardTierStatus } from "@/lib/engine";
 
-export function RewardTracker() {
+export function useRewards() {
   const { challenges, records } = useStreakPilot();
-  const summary = useMemo(
+  return useMemo(
     () => rewardSummary(challenges.flatMap((c) => c.rules), records),
     [challenges, records]
   );
+}
 
-  if (summary.total === 0) return null;
+/** "6 to go for $20 more AWS credits" */
+export function nextRewardText({ earned, tiers }: ReturnType<typeof useRewards>): string {
+  const next = tiers.find((t) => !t.reached);
+  return next ? `${next.badges - earned} to go for ${next.reward}` : "Every reward reached";
+}
+
+function estimate(tier: RewardTierStatus): string {
+  if (tier.reached) return "Reached";
+  if (!tier.earliestDate) return "No estimate yet";
+  if (tier.earliestDate === DateTime.utc().toFormat("yyyy-MM-dd")) return "Possible today";
+  return `Earliest ${DateTime.fromISO(tier.earliestDate).toFormat("d MMM")}`;
+}
+
+export function RewardTracker() {
+  const { total, tiers } = useRewards();
+  if (total === 0) return null;
 
   return (
-    <div className="surface-card rounded-3xl p-5 space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold flex items-center gap-2">
-          <Award className="w-4 h-4 text-[var(--accent)]" />
-          Builder Center Rewards
-        </h2>
-        <Link href="/badges" className="text-xs font-semibold text-[var(--accent)] hover:underline">
-          {summary.earned}/{summary.total} badges
-        </Link>
-      </div>
-
-      <div className="w-full h-3 rounded-full bg-[var(--border-strong)] overflow-hidden">
-        <div
-          className="h-full rounded-full transition-all bg-gradient-to-r from-[var(--accent)] to-[var(--accent-2)]"
-          style={{ width: `${Math.round((summary.earned / summary.total) * 100)}%` }}
-        />
-      </div>
-
-      <div className="grid grid-cols-3 gap-2 text-center text-xs">
-        {summary.tiers.map((tier) => (
-          <div
+    <section>
+      <h2 className="heading">Rewards</h2>
+      <ul className="mt-4 grid sm:grid-cols-3 gap-x-6">
+        {tiers.map((tier) => (
+          <li
             key={tier.badges}
-            className={`elevated-card rounded-2xl p-3 ${
-              tier.reached ? "!border-[var(--success)]" : ""
-            }`}
+            className={`border-t-4 py-4 ${tier.reached ? "border-[var(--fill)]" : "border-[var(--empty)]"}`}
           >
-            <p className="text-lg font-bold flex items-center justify-center gap-1">
-              {tier.reached && <Check className="w-4 h-4 text-[var(--success)]" />}
-              {tier.badges}
+            <p className="text-lg font-semibold">{tier.reward}</p>
+            <p className="note">
+              {tier.badges} badges. {estimate(tier)}
             </p>
-            <p className="text-[11px] text-[var(--text-secondary)]">{tier.reward}</p>
-            <p className="text-[11px] mt-1 text-[var(--text-muted)]">
-              {tier.reached
-                ? "Reached"
-                : tier.earliestDate === DateTime.utc().toFormat("yyyy-MM-dd")
-                  ? "Possible today"
-                  : tier.earliestDate
-                    ? `Earliest ${DateTime.fromISO(tier.earliestDate).toFormat("d MMM")}`
-                    : "No estimate yet"}
-            </p>
-          </div>
+          </li>
         ))}
-      </div>
-
-      <p className="text-[11px] text-[var(--text-muted)]">
-        Manual tracker. Dates assume you miss nothing. Confirm badges and rewards on AWS Builder
-        Center.
+      </ul>
+      <p className="note mt-2">
+        Dates assume you miss nothing. AWS Builder Center confirms badges and rewards.
       </p>
-    </div>
+    </section>
   );
 }

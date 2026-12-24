@@ -3,8 +3,9 @@
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, Zap } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { getBackendClient, isBackendConfigured } from "@/lib/amplify/client";
+import { Logo } from "@/components/layout/Logo";
 import { useStreakPilot } from "@/components/providers/StreakPilotProvider";
 
 type AuthMode = "login" | "signup" | "forgot";
@@ -116,46 +117,34 @@ function AuthForm() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md space-y-6">
-        <div className="flex items-center justify-between">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Home
-          </Link>
-          <div className="flex items-center gap-2 font-semibold">
-            <span className="btn-primary grid w-8 h-8 place-items-center rounded-xl">
-              <Zap className="w-4 h-4" />
-            </span>
-            StreakPilot
-          </div>
-        </div>
+    <div className="mx-auto w-full max-w-[73.75rem] px-5 md:px-10 pb-12">
+      <header className="flex items-center justify-between py-4 md:py-6">
+        <Link href="/" aria-label="StreakPilot home" className="py-1.5">
+          <Logo />
+        </Link>
+      </header>
 
-        <div className="surface-card rounded-3xl p-6 sm:p-8 space-y-6">
-          <div>
-            <h1 className="text-2xl font-bold">
-              {mode === "login"
-                ? "Welcome back"
-                : mode === "signup"
-                  ? "Create your account"
-                  : "Reset password"}
-            </h1>
-            <p className="text-sm text-[var(--text-secondary)] mt-1">
-              {mode === "login"
-                ? "Sign in to keep your streaks on every device."
-                : mode === "signup"
-                  ? "We will email you a link to confirm your address."
-                  : "Enter your email to receive a password reset link."}
-            </p>
-          </div>
+      <main className="mx-auto mt-6 md:mt-14 w-full max-w-md">
+        <h1 className="text-[2.5rem] leading-none font-semibold tracking-[-0.03em]">
+          {mode === "login"
+            ? "Welcome back"
+            : mode === "signup"
+              ? "Create your account"
+              : "Reset password"}
+        </h1>
+        <p className="mt-3 text-[var(--text-secondary)]">
+          {mode === "login"
+            ? "Sign in to keep your streaks on every device."
+            : mode === "signup"
+              ? "We will email you a link to confirm your address."
+              : "Enter your email to receive a password reset link."}
+        </p>
 
+        <div className="mt-6 space-y-4">
           {!backendReady && (
-            <div className="rounded-xl p-3.5 bg-amber-500/10 border border-amber-500/30 text-xs text-[var(--warning)] space-y-1">
+            <div className="space-y-1 text-[var(--warning)]">
               <p className="font-semibold">Local Amplify Gen 3 Backend Not Connected</p>
-              <p>
+              <p className="break-words">
                 Set <code>AMPLIFY_BACKEND_URL</code> and{" "}
                 <code>AMPLIFY_BACKEND_PUBLISHABLE_KEY</code> (or run{" "}
                 <code>aws amplifygen3 local run</code>).
@@ -164,115 +153,98 @@ function AuthForm() {
           )}
 
           {errorMsg && (
-            <div className="rounded-xl p-3.5 bg-red-500/10 border border-red-500/30 flex items-start gap-2.5 text-sm text-[var(--danger)]">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <p role="alert" className="flex items-start gap-2.5 text-[var(--danger)]">
+              <AlertCircle className="size-5 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
-            </div>
+            </p>
           )}
 
           {infoMsg && (
-            <div className="rounded-xl p-3.5 bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-2.5 text-sm text-[var(--success)]">
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            <p role="status" className="flex items-start gap-2.5 text-[var(--success)]">
+              <CheckCircle2 className="size-5 shrink-0 mt-0.5" />
               <span>{infoMsg}</span>
-            </div>
+            </p>
           )}
 
           {unverified && (
-            <button type="button" onClick={resend} className="btn-glass w-full py-2.5 rounded-xl text-sm">
+            <button type="button" onClick={resend} className="btn w-full">
               Send the verification email again
             </button>
           )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === "signup" && (
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-[var(--text-secondary)]">
-                  Display Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Alex Rivera"
-                  className="field w-full !px-3.5 !py-2.5 !rounded-xl text-sm"
-                />
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-[var(--text-secondary)]">
-                Email Address
-              </label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="field w-full !px-3.5 !py-2.5 !rounded-xl text-sm"
-              />
-            </div>
-
-            {mode !== "forgot" && (
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-[var(--text-secondary)]">
-                  Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 8 characters"
-                  className="field w-full !px-3.5 !py-2.5 !rounded-xl text-sm"
-                />
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="btn-primary w-full py-2.5 rounded-xl text-sm flex items-center justify-center gap-2"
-            >
-              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-              {mode === "login"
-                ? "Sign In"
-                : mode === "signup"
-                  ? "Create Account"
-                  : "Send Reset Link"}
-            </button>
-          </form>
-
-          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] pt-2 border-t border-[var(--border-subtle)]">
-            {mode === "login" ? (
-              <>
-                <button
-                  onClick={() => switchMode("signup")}
-                  className="hover:text-[var(--accent)]"
-                >
-                  Need an account? Sign up
-                </button>
-                <button
-                  onClick={() => switchMode("forgot")}
-                  className="hover:text-[var(--accent)]"
-                >
-                  Forgot password?
-                </button>
-              </>
-            ) : (
-              <button
-                onClick={() => switchMode("login")}
-                className="hover:text-[var(--accent)]"
-              >
-                Already have an account? Sign in
-              </button>
-            )}
-          </div>
-
         </div>
-      </div>
+
+        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          {mode === "signup" && (
+            <label className="block space-y-1.5">
+              <span className="font-semibold">Display name</span>
+              <input
+                type="text"
+                required
+                autoComplete="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Alex Rivera"
+                className="field w-full"
+              />
+            </label>
+          )}
+
+          <label className="block space-y-1.5">
+            <span className="font-semibold">Email</span>
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="field w-full"
+            />
+          </label>
+
+          {mode !== "forgot" && (
+            <label className="block space-y-1.5">
+              <span className="font-semibold">Password</span>
+              <input
+                type="password"
+                required
+                minLength={8}
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimum 8 characters"
+                className="field w-full"
+              />
+            </label>
+          )}
+
+          <button type="submit" disabled={submitting} className="btn btn-primary w-full">
+            {submitting && <Loader2 className="size-4 animate-spin" />}
+            {mode === "login"
+              ? "Sign in"
+              : mode === "signup"
+                ? "Create account"
+                : "Send reset link"}
+          </button>
+        </form>
+
+        <div className="mt-4 flex flex-wrap justify-between gap-x-6">
+          {mode === "login" ? (
+            <>
+              <button onClick={() => switchMode("signup")} className="link min-h-11">
+                Need an account? Sign up
+              </button>
+              <button onClick={() => switchMode("forgot")} className="link min-h-11">
+                Forgot password?
+              </button>
+            </>
+          ) : (
+            <button onClick={() => switchMode("login")} className="link min-h-11">
+              Already have an account? Sign in
+            </button>
+          )}
+        </div>
+      </main>
     </div>
   );
 }

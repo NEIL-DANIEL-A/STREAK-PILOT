@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Moon, Settings, Sun, Trash2, User } from "lucide-react";
+import { LogOut, Moon, Sun, Trash2 } from "lucide-react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -28,63 +28,53 @@ function SettingsContent() {
   };
 
   return (
-    <div className="space-y-4">
-      <PageHeader icon={Settings} title="Settings" note="Your account and how the app looks." />
+    <div className="space-y-8">
+      <PageHeader title="Settings" />
 
-      <div className="surface-card rounded-3xl p-5 space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full bg-[var(--accent-soft)] flex items-center justify-center text-[var(--accent)]">
-            <User className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="font-semibold">
-              {profile?.display_name || user?.name || "StreakPilot User"}
-            </p>
-            <p className="text-xs text-[var(--text-secondary)]">
-              {user?.email}
-            </p>
-          </div>
-        </div>
-
-        <div className="pt-4 border-t border-[var(--border-subtle)] flex items-center justify-between">
-          <p className="text-sm font-medium">Theme</p>
-          <button
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs btn-glass"
-          >
-            {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            {theme === "dark" ? "Switch to Light" : "Switch to Dark"}
+      <dl className="max-w-2xl">
+        <Row label="Name">{profile?.display_name || user?.name || "StreakPilot User"}</Row>
+        <Row label="Email">{user?.email}</Row>
+        <Row label="Theme">
+          <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="btn">
+            {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            {theme === "dark" ? "Switch to light" : "Switch to dark"}
           </button>
-        </div>
-      </div>
+        </Row>
+        {canInstallPwa && (
+          <Row label="App">
+            <button onClick={promptPwaInstall} className="btn">
+              Install app
+            </button>
+          </Row>
+        )}
+      </dl>
 
-      {canInstallPwa && (
-        <button onClick={promptPwaInstall} className="btn-primary px-4 py-2 rounded-xl text-xs">
-          Install app
-        </button>
-      )}
-
-      <div className="surface-card rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="flex max-w-2xl flex-wrap justify-between gap-3">
         <button
           onClick={async () => {
             await signOut();
             router.push("/");
           }}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold btn-glass"
+          className="btn"
         >
-          <LogOut className="w-4 h-4" />
-          Log Out
+          <LogOut className="size-4" />
+          Log out
         </button>
 
-        <button
-          disabled={deleting}
-          onClick={handleDeleteAccount}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--danger)] text-[var(--danger)]"
-        >
-          <Trash2 className="w-4 h-4" />
-          {deleting ? "Deleting..." : "Delete Account"}
+        <button disabled={deleting} onClick={handleDeleteAccount} className="btn btn-danger">
+          <Trash2 className="size-4" />
+          {deleting ? "Deleting..." : "Delete account"}
         </button>
       </div>
+    </div>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-18 flex-wrap items-center justify-between gap-x-6 border-b border-[var(--line)] py-3">
+      <dt className="font-semibold">{label}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
     </div>
   );
 }
