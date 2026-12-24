@@ -25,9 +25,23 @@ export interface ReminderCandidate {
   title: string;
   body: string;
   url: string;
+  /** The badge being worked towards. Absent on the noon summary, which shows the logo. */
+  icon?: string;
   idempotencyKey: string;
   urgency: "critical" | "high" | "normal";
 }
+
+/** The badge's drawing as a PNG, made by scripts/notification-icons.mjs. */
+export const badgeIcon = (badgeId: string) => `/icons/badges/${badgeId}.png`;
+
+/** How the noon summary names each task. */
+const SHORT_LABELS: Record<string, string> = {
+  visit: "visit",
+  like: "like",
+  publish_article: "article",
+  wish_vote: "wish vote",
+  poll_vote: "poll vote",
+};
 
 /** When a local hour comes round in the reset day that is running. */
 function timeInResetDay(now: Date, timezone: string, hour: number): Date | undefined {
@@ -93,11 +107,14 @@ export function computePendingReminders(
   if (!chosen.length) {
     const key = `rem:${profile.userId}:noon:${day.key}`;
     if (unticked.length === 0 || sentIdempotencyKeys.has(key)) return [];
+    const summary = unticked
+      .map((t) => SHORT_LABELS[t.rule.requiredActivity] ?? t.label)
+      .join(", ");
     return [
       {
         userId: profile.userId,
-        title: `${unticked.length} ${unticked.length === 1 ? "task" : "tasks"} left to tick`,
-        body: `${unticked.map((t) => t.label).join(", ")}. Today resets ${resetLocal(day.endUtc)} your time.`,
+        title: `${unticked.length} ${unticked.length === 1 ? "task" : "tasks"} left today`,
+        body: `${summary.charAt(0).toUpperCase()}${summary.slice(1)}. Next reset ${resetLocal(day.endUtc)}.`,
         url: "/dashboard",
         idempotencyKey: key,
         urgency: "normal",
@@ -111,17 +128,24 @@ export function computePendingReminders(
 
     const hoursLeft = (new Date(evalRes.currentPeriodEnd).getTime() - now.getTime()) / 3_600_000;
     const unit = rule.frequency === "weekly" ? "week" : "day";
-    const body = evalRes.streakAtRisk
-      ? `Your ${evalRes.currentStreak}-${unit} streak is at risk! Complete "${label}" before reset.`
-      : `"${label}" is due soon.`;
+    const step = evalRes.currentStreak + 1;
+    const deadline = `by ${resetLocal(evalRes.currentPeriodEnd)}`;
+    const progress = `${unit === "week" ? "Week" : "Day"} ${step} of ${rule.targetValue}, ${deadline}.`;
+    const body =
+      step >= rule.targetValue
+        ? `Earns your ${rule.title} badge. Last ${unit}, ${deadline}.`
+        : evalRes.streakAtRisk
+          ? `Keep your ${evalRes.currentStreak}-${unit} streak. ${progress}`
+          : `Start a new streak. ${progress}`;
 
     return [
       {
         userId: profile.userId,
         achievementId: rule.id,
         challengeId: rule.challengeId,
-        title: `${hoursLeft <= 2 ? "Last call" : evalRes.streakAtRisk ? "Streak at Risk" : "Reminder"}: ${label}`,
-        body: `${body} Resets ${resetLocal(evalRes.currentPeriodEnd)} your time.`,
+        title: hoursLeft <= 2 ? `Last call: ${label}` : label,
+        body,
+        icon: rule.badgeId ? badgeIcon(rule.badgeId) : undefined,
         url: `/dashboard?highlight=${encodeURIComponent(rule.id)}`,
         idempotencyKey,
         urgency: evalRes.streakAtRisk ? "critical" : "high",

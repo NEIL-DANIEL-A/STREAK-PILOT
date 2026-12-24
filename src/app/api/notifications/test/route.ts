@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServiceRoleClient, getAuthenticatedServerContext } from "@/lib/amplify/server";
+import { badgeIcon } from "@/lib/reminders/scheduler";
 import { sendWebPushNotification } from "@/lib/reminders/webpush";
 
 export async function POST(request: Request) {
@@ -47,9 +48,10 @@ export async function POST(request: Request) {
 
     for (const sub of subs) {
       const res = await sendWebPushNotification(sub, {
-        title: "StreakPilot Test Notification",
-        body: "Push notifications are active! You will receive timely reminders before your streaks reset.",
+        title: "Test: Visit Builder Center",
+        body: "Reminders look like this. Example: Keep your 2-day streak. Day 3 of 7.",
         url: "/dashboard",
+        icon: badgeIcon("visit-7"),
         tag: "streakpilot-test",
       });
 
