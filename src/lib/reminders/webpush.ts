@@ -11,6 +11,8 @@ export interface PushPayload {
   title: string;
   body: string;
   url?: string;
+  /** Falls back to the logo in public/sw.js. */
+  icon?: string;
   tag?: string;
 }
 

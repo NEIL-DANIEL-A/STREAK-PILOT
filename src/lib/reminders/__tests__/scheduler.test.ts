@@ -1,6 +1,7 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { computePendingReminders } from "../scheduler";
-import { badgeRules, type ActivityRecord, type ChallengeRule } from "@/lib/engine";
+import { badgeIcon, computePendingReminders } from "../scheduler";
+import { BADGES, badgeRules, type ActivityRecord, type ChallengeRule } from "@/lib/engine";
 
 describe("Smart Reminder Engine", () => {
   const baseRule: ChallengeRule = {
@@ -127,10 +128,58 @@ describe("with no times chosen", () => {
     expect(at("2026-12-21T06:15:00Z")).toHaveLength(0);
     const noon = at("2026-12-21T06:30:00Z");
     expect(noon).toHaveLength(1);
-    expect(noon[0].title).toBe("5 tasks left to tick");
-    expect(noon[0].body).toContain("Visit Builder Center, ");
+    expect(noon[0].title).toBe("5 tasks left today");
+    expect(noon[0].body).toBe(
+      "Visit, wish vote, article, like, poll vote. Next reset Tue 5:30 AM."
+    );
+    expect(noon[0].icon).toBeUndefined();
     const sent = new Set([noon[0].idempotencyKey]);
     expect(at("2026-12-21T12:00:00Z", sent)).toHaveLength(0);
     expect(at("2026-12-22T06:30:00Z", sent)).toHaveLength(1);
+  });
+});
+
+describe("reminder text and icon", () => {
+  const visits = badgeRules()
+    .filter((r) => r.requiredActivity === "visit")
+    .map((r) => ({ ...r, id: r.badgeId!, challengeId: "c", startDate: "2026-01-01" }));
+  /** The visit reminder for someone whose streak reached `streak` days yesterday. */
+  const visitReminder = (streak: number, now = "2026-12-17T14:30:00Z") =>
+    computePendingReminders(
+      { userId: "u", enabled: true, timezone: "Asia/Kolkata", pushHours: [20] },
+      visits.map((r) => ({
+        ...r,
+        baseline: streak ? { count: streak, asOf: "2026-12-16" } : null,
+      })),
+      [],
+      new Set(),
+      new Date(now)
+    )[0];
+
+  it("says what keeps the streak, how far along it is and by when", () => {
+    expect(visitReminder(12)).toMatchObject({
+      title: "Visit Builder Center",
+      body: "Keep your 12-day streak. Day 13 of 30, by Fri 5:30 AM.",
+      icon: "/icons/badges/visit-30.png",
+    });
+  });
+
+  it("names the badge on the last day", () => {
+    expect(visitReminder(6)).toMatchObject({
+      body: "Earns your 7-Day Visit Streak badge. Last day, by Fri 5:30 AM.",
+      icon: "/icons/badges/visit-7.png",
+    });
+  });
+
+  it("invites a new streak when there is none", () => {
+    expect(visitReminder(0).body).toBe("Start a new streak. Day 1 of 7, by Fri 5:30 AM.");
+  });
+
+  it("marks the last two hours", () => {
+    expect(visitReminder(12, "2026-12-17T22:30:00Z").title).toBe("Last call: Visit Builder Center");
+  });
+
+  it("has an icon file for every badge", () => {
+    for (const { id } of BADGES) expect(existsSync(`public${badgeIcon(id)}`), id).toBe(true);
   });
 });

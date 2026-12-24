@@ -60,12 +60,15 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
+const BUILDER_CENTER_URL = "https://builder.aws.com/";
+
 self.addEventListener("push", (event) => {
   let payload = {
     title: "StreakPilot Reminder",
     body: "You have an upcoming activity due before reset.",
     url: "/dashboard",
     tag: "streakpilot-reminder",
+    icon: "/icons/icon-192.png",
   };
 
   if (event.data) {
@@ -80,16 +83,21 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/icons/icon-192.svg",
-      badge: "/icons/icon-192.svg",
+      icon: payload.icon,
+      badge: "/icons/status-96.png",
       tag: payload.tag,
       data: { url: payload.url || "/dashboard" },
+      actions: [{ action: "open-builder-center", title: "Open Builder Center" }],
     })
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  if (event.action === "open-builder-center") {
+    event.waitUntil(self.clients.openWindow(BUILDER_CENTER_URL));
+    return;
+  }
   const targetUrl = (event.notification.data && event.notification.data.url) || "/dashboard";
 
   event.waitUntil(

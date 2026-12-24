@@ -175,6 +175,7 @@ export async function POST(request: NextRequest) {
             title: candidate.title,
             body: candidate.body,
             url: candidate.url,
+            icon: candidate.icon,
             tag: candidate.idempotencyKey,
           });
 

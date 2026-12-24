@@ -1,15 +1,10 @@
-import { BADGE_ART, pixelPath } from "@/components/badges/badgeArt";
+import { BADGE_ART, BADGE_COLORS, pixelPath } from "@/components/badges/badgeArt";
 
 /** Empty border around the drawing, in pixels, so round corners never cut into it. */
 const PAD = 1.5;
 
-/** Background, then the "#", "o" and "x" pixels. */
-const COLORS = {
-  start: ["#0a78ff", "#ffffff", "#a9cdff", "#00419c"],
-  quality: ["#6fe84e", "#0c3d06", "#1f7a14", "#0c3d06"],
-  streak: ["#ad4dff", "#f6ecff", "#d3a3ff", "#6a00b0"],
-  empty: ["var(--tile-bg)", "var(--tile-light)", "var(--tile-mid)", "var(--tile-dark)"],
-};
+/** The unfilled part of a tile, in the same order as BADGE_COLORS. */
+const EMPTY_COLORS = ["var(--tile-bg)", "var(--tile-light)", "var(--tile-mid)", "var(--tile-dark)"];
 
 const LAYERS = Object.fromEntries(
   Object.entries(BADGE_ART).map(([id, { rows }]) => [
@@ -74,11 +69,11 @@ export function BadgeTile({
       aria-hidden="true"
       className={`relative block aspect-square overflow-hidden rounded-[22%] ${className}`}
     >
-      <Drawing id={badgeId} size={size} colors={COLORS.empty} />
+      <Drawing id={badgeId} size={size} colors={EMPTY_COLORS} />
       <Drawing
         id={badgeId}
         size={size}
-        colors={COLORS[art.color]}
+        colors={BADGE_COLORS[art.color]}
         style={{ clipPath: `inset(${hidden}% 0 0 0)`, transition: "clip-path 0.5s ease-out" }}
       />
     </span>
